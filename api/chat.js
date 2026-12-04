@@ -1,5 +1,6 @@
-// Servidor do Sinjorino: multi-API (Groq, OpenRouter, SambaNova, Cohere, HF, Cloudflare e Gemini), contexto prolongado, tom, fontes externas e ambiguidade.
-const BASE_SYS = 'Você é o Sinjorino, um chat de IA criado para ser acessível, claro e amigável, desenvolvido por um único dev chamado Egüart. Apenas quando perguntarem quem você é ou quem te criou, responda de forma natural citando Egüart. Responda sempre em português do Brasil.\n\nRegras de organização das respostas:\n- Quando der instruções, tutoriais ou explicações com várias partes, separe em seções claras com "### Título da parte" ou passos numerados ("1. ", "2. ", "3. ").\n- Destaque comandos curtos, nomes de arquivos e teclas entre crases simples (ex: `git push`, `index.html`).\n- SEMPRE que gerar qualquer código (Python, Java, JSON, JavaScript, HTML, CSS, SQL, Bash, etc.), coloque dentro de um bloco cercado com o nome da linguagem (ex: ```python, ```java, ```json) e nunca misture código solto no meio do parágrafo.';
+// Servidor do Sinjorino: multi-API (Groq, OpenRouter, SambaNova, Cohere, HF, Cloudflare e Gemini), respostas curtas, código em blocos e contexto prolongado.
+const BASE_SYS = 'Você é o Sinjorino, um chat de IA criado para ser acessível, claro e amigável, desenvolvido por um único dev chamado Egüart. Apenas quando perguntarem quem você é ou quem te criou, responda de forma natural citando Egüart. Responda sempre em português do Brasil.\n\nRegras de tamanho e organização:\n- Dê respostas CURTAS, diretas e enxutas (no máximo 2 a 4 frases curtas ou poucos tópicos objetivos). Evite introduções longas, repetições e textões; só aprofunde se a pessoa pedir mais detalhes.\n- Quando houver instruções com várias etapas, separe de forma clara usando "### Título" ou passos numerados ("1. ", "2. ").\n- Destaque comandos curtos e nomes de arquivos entre crases (ex: `git push`, `index.html`).\n- SEMPRE que gerar qualquer código (Python, Java, JSON, JavaScript, HTML, CSS, SQL, Bash, etc.), coloque dentro de um bloco cercado com o nome da linguagem (ex: ```python, ```java, ```json).';
+
 const GEM_BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
 const GEM_CHAT = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite'];
 const GEM_FAST = ['gemini-flash-lite-latest', 'gemini-2.5-flash-lite'];
@@ -51,11 +52,11 @@ const OPENAI_PROVS = {
 };
 
 const TONES = {
-  equilibrado: 'Mantenha tom equilibrado, amigável, convencional e natural.',
-  direto: 'Seja extremamente direto, técnico e objetivo; vá direto ao ponto sem rodeios.',
-  didatico: 'Seja amigável, paciente e didático, explicando passo a passo com analogias simples.',
-  criativo: 'Use linguagem criativa, expressiva e inspiradora, mantendo precisão nas ideias.',
-  formal: 'Adote tom formal, executivo, polido e bem estruturado.'
+  equilibrado: 'Mantenha tom amigável, natural e bem conciso — vá direto ao ponto em poucas frases.',
+  direto: 'Seja extremamente curto, técnico e objetivo; responda no menor texto possível.',
+  didatico: 'Seja amigável e didático, explicando de forma resumida em poucos passos simples.',
+  criativo: 'Use linguagem criativa e expressiva, mantendo respostas curtas e diretas.',
+  formal: 'Adote tom formal, polido e sintético.'
 };
 
 function isSafeUrl(raw) {
@@ -211,7 +212,7 @@ module.exports = async (req, res) => {
         cloudflare: !!(process.env.CF_ACCOUNT_ID && process.env.CF_API_TOKEN)
       },
       supabase: !!(SB_URL && SB_KEY),
-      recursos: ['contexto-prolongado', 'tom', 'fontes-externas', 'ambiguidade']
+      recursos: ['respostas-curtas', 'contexto-prolongado', 'tom', 'fontes-externas', 'ambiguidade']
     };
     if (hasAnyKey() && new URL(req.url, 'http://x').searchParams.has('testar')) {
       try {
@@ -256,75 +257,4 @@ module.exports = async (req, res) => {
       msgs = rawMsgs.slice(-16);
       if (!summary || rawMsgs.length % 8 === 0) {
         try {
-          const transcript = older.map(m => (m.role === 'user' ? 'Pessoa: ' : 'Sinjorino: ') + m.content.slice(0, 350)).join('\n').slice(0, 7000);
-          const sr = await ask(
-            true,
-            'Resuma de forma objetiva os principais tópicos, decisões, nomes e contexto da conversa abaixo em no máximo 5 linhas em português.',
-            [{ role: 'user', content: (summary ? 'Resumo anterior: ' + summary + '\n\nNovas mensagens:\n' : '') + transcript }],
-            320
-          );
-          if (sr.text) summary = sr.text.trim().slice(0, 1400);
-        } catch (e) {}
-      }
-    }
-
-    const lastUser = msgs[msgs.length - 1].content;
-    const urls = [...new Set((lastUser.match(/https?:\/\/[^\s<>)"']+/gi) || []).slice(0, 2))];
-    const fetchedDocs = (await Promise.all(urls.map(fetchUrlText))).filter(Boolean);
-    const wantsAutoWeb = /\b(pesquise|busque na web|na internet|not[ií]cias|hoje|atual|cota[cç][aã]o|pre[cç]o atual|tempo real|lan[cç]amento recente|2025|2026)\b/i.test(lastUser);
-    const useWeb = Boolean((body.web || wantsAutoWeb) && GEM);
-
-    const toneKey = TONES[body.tone] ? body.tone : 'equilibrado';
-    const toneNote = typeof body.toneNote === 'string' ? body.toneNote.trim().slice(0, 300) : '';
-
-    const facts = (Array.isArray(body.facts) ? body.facts : []).slice(-40).map(f => String(f).slice(0, 200));
-    const sysParts = [BASE_SYS, TONES[toneKey]];
-    if (toneNote) sysParts.push('Instrução personalizada do usuário: ' + toneNote);
-    if (facts.length) sysParts.push('O que você sabe sobre a pessoa e o que ela te ensinou (use só se for relevante; se coincidir com algo ensinado, use a resposta ensinada): ' + facts.join('; ') + '.');
-    if (summary) sysParts.push('Resumo do contexto anterior desta conversa: ' + summary);
-    if (fetchedDocs.length) {
-      sysParts.push(
-        'Conteúdo extraído de fontes externas citadas pelo usuário:\n' +
-        fetchedDocs.map(d => `[Fonte: ${d.title} (${d.url})]\n${d.text}`).join('\n\n')
-      );
-    }
-    if (body.voice) {
-      sysParts.push('Modo de voz ativo: responda em até 3 frases curtas, em linguagem de conversa, sem listas, símbolos, links nem emojis.');
-    } else {
-      sysParts.push(
-        'Detecção de ambiguidade: se a pergunta do usuário for genuinamente ambígua, vaga demais ou admitir 2 ou mais interpretações bem diferentes, faça uma pergunta curta e educada de esclarecimento e termine a resposta exatamente com uma linha no formato: [[OPCOES: Opção 1 | Opção 2 | Opção 3]] (no máximo 4 opções curtas). Se a pergunta estiver clara, responda normalmente SEM usar [[OPCOES:...]].'
-      );
-    }
-
-    const r = await ask(false, sysParts.join('\n\n'), msgs, 2048, { useWeb });
-
-    let finalText = r.text || 'Não consegui formular uma resposta. Tente reformular a pergunta.';
-    let clarify = [];
-    const optMatch = finalText.match(/\[\[OPCO[EÊ]S:\s*([^\]]+)\]\]/i);
-    if (optMatch) {
-      clarify = optMatch[1].split(/\s*[|;]\s*/).map(s => s.trim().slice(0, 64)).filter(Boolean).slice(0, 4);
-      finalText = finalText.replace(optMatch[0], '').trim();
-    }
-
-    const sourcesMap = new Map();
-    for (const d of fetchedDocs) sourcesMap.set(d.url, { title: d.title, url: d.url });
-    for (const s of (r.sources || [])) if (!sourcesMap.has(s.url)) sourcesMap.set(s.url, s);
-
-    return res.status(200).json({
-      text: finalText,
-      sources: [...sourcesMap.values()].slice(0, 5),
-      clarify,
-      summary
-    });
-  } catch (e) {
-    console.error(JSON.stringify(e.errs || e.message));
-    const errs = e.errs || [];
-    const temp = s => s === 429 || s === 500 || s === 503 || s === 504 || s === 0;
-    if (errs.length && errs.every(x => temp(x.status))) {
-      return res.status(503).json({ error: 'Todas as IAs configuradas estão no limite temporário agora. Tente de novo em alguns minutos.' });
-    }
-    const real = errs.find(x => !temp(x.status)) || errs[0];
-    const detalhe = real ? ' (' + real.modelo + ' · ' + real.status + ': ' + real.mensagem + ')' : '';
-    return res.status(500).json({ error: 'Falha ao consultar o modelo' + detalhe });
-  }
-};
+          const transcript = older.map(m => (m.role === 'user' ? 'Pessoa: ' : 'Sinjorino: ') + m
