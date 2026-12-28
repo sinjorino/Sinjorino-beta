@@ -761,7 +761,34 @@ async function send(txt){
     if(somCmd){if(!betaSom){add('a','Ative Sons no Beta Experimental.');return}await handleMedia('som',(somCmd[1]||somCmd[0]).trim(),txt);return}
     if(tm){const f='ensinado: “'+tm[1].slice(0,80)+'” → “'+tm[2].slice(0,120)+'”',rp='Aprendido. Agora sei responder “'+tm[1]+'”.';hist.push({role:'user',content:txt},{role:'assistant',content:rp});add('a',rp);if(voiceOn){updateBussyTopics(rp);speak(rp)}if(isVisitor()){facts.push(f);gSave('s_g_facts',facts.slice(-40));drawMem();showToast('salvo na memória')}else{const r=await sb.from('memorias').insert({texto:f});if(!r.error){facts.push(f);drawMem();showToast('salvo na memória')}}await persist([{role:'user',content:txt},{role:'assistant',content:rp}]);return}
     hist.push({role:'user',content:txt});const el=add('a','');el.classList.add('live');setBusy(true);
-    try{let m=hist.slice(-60);while(m.length&&m[0].role!=='user')m.shift();const d=await api({messages:m,facts,summary:convSummary,tone:toneId,toneNote,web:false,voice:voiceOn});if(d.summary)convSummary=d.summary;if(voiceOn){updateBussyTopics(d.text);$('#bz-who').textContent='● Sinjorino';$('#vtx').textContent=d.text.replace(/```[\s\S]*?```/g,'[código na tela]').slice(0,280);speak(d.text)}await type(el,d.text);attachExtras(el,d);hist.push({role:'assistant',content:d.text});persist([{role:'user',content:txt},{role:'assistant',content:d.text}]);learn(txt)}
+    try{let m=hist.slice(-60);while(m.length&&m[0].role!=='user')m.shift();const d=await api({messages:m,facts,summary:convSummary,tone:toneId,toneNote,web:false,voice:voiceOn});if(d.summary)convSummary=d.summary;if(voiceOn){updateBussyTopics(d.text);$('#bz-who').textContent='● Sinjorino';$('#vtx').textContent=d.text.replace(/```[\s\S]*?```/g,'[código na tela]').slice(0,280);speak(d.text)}await type(el,d.text);attachExtras(el,d);hist.push({role:'assistant',content:d.text});persist([{role:'user',content:txt},{role:'assistant',content:d.text}]);learn(txt)}// Renomeia o título automaticamente na primeira resposta da conversa
+if (hist.length === 2 && cur) {
+  apiPost('/api/resumo', { mode: 'titulo', messages: hist, conversa_id: isVisitor() ? null : cur })
+    .then(r => {
+      if (!r?.title) return;
+      const item = convs.find(c => c.id === cur);
+      if (item) { item.titulo = r.title; if (isVisitor()) gSave('s_g_convs', convs); drawHist(); }
+    }).catch(() => {});
+}
+
+// No modo de voz Bussy, refina os tópicos via IA
+if (voiceOn) {
+  apiPost('/api/resumo', { mode: 'topicos', text: d.text })
+    .then(r => {
+      if (!Array.isArray(r?.topics) || !r.topics.length) return;
+      const box = $('#bz-topics'), pts = $('#bz-pts');
+      pts.textContent = r.topics.length + (r.topics.length === 1 ? ' PONTO' : ' PONTOS');
+      const tbl = document.createElement('table'); tbl.className = 'bz-tbl';
+      tbl.innerHTML = '<thead><tr><th>#</th><th>PONTO</th><th>SÍNTESE</th></tr></thead><tbody></tbody>';
+      const tb = tbl.querySelector('tbody');
+      r.topics.forEach(t => {
+        const tr = document.createElement('tr');
+        [t.num, t.topic, t.summary].forEach(val => { const td = document.createElement('td'); td.textContent = val; tr.append(td); });
+        tb.append(tr);
+      });
+      box.textContent = ''; box.append(tbl);
+    }).catch(() => {});
+}
     catch(e){hist.pop();el.textContent=e.message||'Não consegui responder agora.';if(isVisitor()){const b=document.createElement('button');b.type='button';b.className='tg';b.textContent='Entrar / Criar conta';b.onclick=()=>{setMode('in');AUTH.classList.add('show')};el.append(b)}if(voiceOn)vset('idle',e.message)}
     finally{el.classList.remove('live');setBusy(false)}
   }finally{sending=false}
