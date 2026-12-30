@@ -1,90 +1,4 @@
-const SUPABASE_URL = process.env.SUPABASE_URL;
-const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
-const GEMINI_LITE = process.env.GEMINI_LITE_MODEL || 'gemini-3.5-flash-lite';
-const GROQ_LITE = process.env.GROQ_LITE_MODEL || 'openai/gpt-oss-20b';
-const GROQ_FALLBACK = process.env.GROQ_FALLBACK_MODEL || 'qwen/qwen3.8-27b';
-
-function parseBody(req) {
-  if (!req.body) return {};
-  if (typeof req.body === 'string') { try { return JSON.parse(req.body); } catch { return {}; } }
-  return req.body;
-}
-
-function getBearer(req) {
-  const h = req.headers?.authorization || req.headers?.Authorization || '';
-  const m = String(h).match(/^Bearer\s+(.+)$/i);
-  return m ? m[1].trim() : '';
-}
-
-async function getAuthUser(req) {
-  const token = getBearer(req);
-  if (!token || !SUPABASE_URL || !SUPABASE_ANON_KEY) return null;
-  try {
-    const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(4000) });
-    if (!r.ok) return null;
-    const user = await r.json();
-    return user && user.id ? { user, token } : null;
-  } catch { return null; }
-}
-
-async function updateConvTitle(token, conversaId, titulo) {
-  if (!token || !conversaId || !titulo || !SUPABASE_URL || !SUPABASE_ANON_KEY) return;
-  try {
-    await fetch(`${SUPABASE_URL}/rest/v1/conversas?id=eq.${encodeURIComponent(conversaId)}`, {
-      method: 'PATCH',
-      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-      body: JSON.stringify({ titulo: String(titulo).slice(0, 60) }),
-      signal: AbortSignal.timeout(4000),
-    });
-  } catch {}
-}
-
-async function runLite(system, content, maxTokens = 260) {
-  const gKey = process.env.GEMINI_API_KEY;
-  if (gKey) {
-    try {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_LITE)}:generateContent?key=${encodeURIComponent(gKey)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: system }] },
-          contents: [{ role: 'user', parts: [{ text: content }] }],
-          generationConfig: { maxOutputTokens: maxTokens, thinkingConfig: { thinkingLevel: 'minimal' } },
-        }),
-        signal: AbortSignal.timeout(6500),
-      });
-      if (r.ok) {
-        const text = ((await r.json())?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
-        if (text) return text;
-      }
-    } catch {}
-  }
-  const qKey = process.env.GROQ_API_KEY;
-  if (qKey) {
-    for (const model of [GROQ_LITE, GROQ_FALLBACK]) {
-      try {
-        const body = { model, messages: [{ role: 'system', content: system }, { role: 'user', content }], max_tokens: maxTokens, temperature: 0.4 };
-        if (/gpt-oss-/i.test(model)) body.reasoning_effort = 'low';
-        const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${qKey}` },
-          body: JSON.stringify(body),
-          signal: AbortSignal.timeout(6500),
-        });
-        if (r.ok) {
-          const text = String((await r.json())?.choices?.[0]?.message?.content || '').trim();
-          if (text) return text;
-        }
-      } catch {}
-    }
-  }
-  throw new Error('Sem provedor disponível');
-}
-
-function safeJSON(raw) {
-  const c = String(raw || '').replace(/```(?:json)?\s*/gi, '').replace(/```/g, '').trim();
-  try { return JSON.parse(c); } catch { const m = c.match(/(\[[\s\S]*\])/); try { return m ? JSON.parse(m[1]) : null; } catch { return null; } }
-}
+const { MODELS, parseBody, getAuthUser, updateConvTitle, runFailover, callGroq, callGemini, safeParseJSON } = require('./ai');
 
 function localTitle(t) {
   const w = String(t || '').replace(/https?:\/\/\S+/g, '').replace(/[^\p{L}\p{N}\s-]/gu, ' ').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean).slice(0, 5).join(' ');
@@ -92,15 +6,24 @@ function localTitle(t) {
 }
 
 function localTopics(text) {
-  const norm = String(text || '').replace(/```[\s\S]*?```/g, '\nCódigo exibido na tela.\n').replace(/\r\n?/g, '\n'), rows = [];
-  for (const rl of norm.split('\n')) {
+  const clean = String(text || '').replace(/```[\s\S]*?```/g, ' ').replace(/\r\n?/g, '\n'), rows = [];
+  for (const rl of clean.split('\n')) {
     const l = rl.trim(); if (!l) continue;
-    let m = l.match(/^#{1,4}\s+(.+)$/); if (m) { rows.push({ topic: 'Tópico', summary: m[1] }); continue; }
-    m = l.match(/^(?:(\d+)[.)]|Passo\s+(\d+)\s*[-:—]?)\s+(.+)$/i); if (m) { rows.push({ topic: 'Passo ' + (m[1] || m[2]), summary: m[3] }); continue; }
-    m = l.match(/^[-*•]\s+(.+)$/); if (m) { rows.push({ topic: 'Ponto', summary: m[1] }); continue; }
+    let m = l.match(/^[-*•]\s+(?:\*\*([^*]+?):\*\*\s*)?(.+)$/); if (m) { rows.push({ topic: m[1] || 'Ponto', summary: m[2] }); continue; }
+    m = l.match(/^(?:(\d+)[.)]|Passo\s+(\d+))\s+(.+)$/i); if (m) rows.push({ topic: 'Passo ' + (m[1] || m[2]), summary: m[3] });
   }
-  if (!rows.length) norm.replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/).filter(s => s.length > 14).slice(0, 4).forEach((s, i) => rows.push({ topic: i === 0 ? 'Ideia' : 'Detalhe', summary: s }));
-  return rows.slice(0, 5).map((r, i) => ({ num: String(i + 1).padStart(2, '0'), topic: r.topic.replace(/[*_`#]/g, '').trim(), summary: r.summary.replace(/[*_`#]/g, '').trim().slice(0, 100) }));
+  if (!rows.length) clean.split(/(?<=[.!?])\s+/).filter(s => s.length > 10).slice(0, 4).forEach((s, i) => rows.push({ topic: i === 0 ? 'Ideia' : 'Detalhe', summary: s }));
+  return rows.slice(0, 4).map((r, i) => ({ num: String(i + 1).padStart(2, '0'), topic: r.topic.replace(/[*_`#]/g, '').slice(0, 26), summary: r.summary.replace(/[*_`#]/g, '').slice(0, 95) }));
+}
+
+async function runLite(system, content, maxTokens) {
+  const msgs = [{ role: 'user', content }];
+  const r = await runFailover([
+    { id: 'groq:20b', run: () => callGroq(MODELS.groqFast, system, msgs, maxTokens, 4500) },
+    { id: 'gemini:lite', run: () => callGemini(MODELS.geminiFast, system, msgs, maxTokens, 4500) },
+    { id: 'groq:qwen', run: () => callGroq(MODELS.groqAlt, system, msgs, maxTokens, 4500) },
+  ]);
+  return r.text;
 }
 
 module.exports = async function handler(req, res) {
@@ -113,22 +36,22 @@ module.exports = async function handler(req, res) {
   const { mode = 'topicos', text = '', messages = [], previousSummary = '', conversa_id = null } = parseBody(req);
 
   if (mode === 'titulo') {
-    const sample = messages.length ? messages.slice(0, 4).map(m => `${m.role === 'user' ? 'U' : 'A'}: ${String(m.content).slice(0, 220)}`).join('\n') : String(text || '').slice(0, 500);
+    const sample = messages.length ? messages.slice(0, 3).map(m => `${m.role === 'user' ? 'U' : 'A'}: ${String(m.content).slice(0, 180)}`).join('\n') : String(text || '').slice(0, 360);
     if (!sample.trim()) return res.status(200).json({ title: 'Nova conversa' });
     let title = '';
-    try { title = (await runLite('Crie um título curto de 2 a 5 palavras em português. Sem aspas, ponto final ou emojis.', sample, 40)).replace(/["'«»“”.!?]/g, '').trim().slice(0, 48); }
+    try { title = (await runLite('Título curto de 2 a 5 palavras em português, sem aspas, ponto ou emojis.', sample, 32)).replace(/["'«»“”.!?]/g, '').trim().slice(0, 48); }
     catch { title = localTitle(sample); }
     if (conversa_id && auth?.token) await updateConvTitle(auth.token, conversa_id, title);
     return res.status(200).json({ title });
   }
 
   if (mode === 'topicos') {
-    const clean = String(text || '').trim().slice(0, 3500);
+    const clean = String(text || '').trim().slice(0, 2600);
     if (!clean) return res.status(200).json({ topics: [] });
     try {
-      const parsed = safeJSON(await runLite('Resuma a fala em até 5 tópicos curtos em português. Responda SOMENTE JSON: [{"topic":"Palavra curta","summary":"Resumo em até 90 caracteres"}].', clean, 340));
+      const parsed = safeParseJSON(await runLite('Resuma em até 4 tópicos curtos em português. SOMENTE JSON: [{"topic":"Palavra","summary":"Resumo até 85 chars"}].', clean, 260));
       if (Array.isArray(parsed) && parsed.length) {
-        const topics = parsed.slice(0, 5).map((it, i) => ({ num: String(i + 1).padStart(2, '0'), topic: String(it.topic || 'Ponto').slice(0, 28), summary: String(it.summary || '').slice(0, 120) })).filter(t => t.summary);
+        const topics = parsed.slice(0, 4).map((it, i) => ({ num: String(i + 1).padStart(2, '0'), topic: String(it.topic || 'Ponto').slice(0, 26), summary: String(it.summary || '').slice(0, 100) })).filter(t => t.summary);
         if (topics.length) return res.status(200).json({ topics });
       }
     } catch {}
@@ -136,9 +59,9 @@ module.exports = async function handler(req, res) {
   }
 
   if (mode === 'memoria') {
-    const snip = messages.slice(-24).map(m => `${m.role === 'user' ? 'Usuário' : 'Sinjorino'}: ${String(m.content).slice(0, 320)}`).join('\n');
+    const snip = messages.slice(-14).map(m => `${m.role === 'user' ? 'U' : 'A'}: ${String(m.content).slice(0, 240)}`).join('\n');
     if (!snip.trim()) return res.status(200).json({ summary: previousSummary });
-    try { return res.status(200).json({ summary: (await runLite('Atualize o resumo em 4 a 6 frases curtas em português.', (previousSummary ? `Resumo anterior: ${previousSummary}\n\n` : '') + snip, 280)).slice(0, 1200) }); }
+    try { return res.status(200).json({ summary: (await runLite('Resuma em 3 a 5 frases curtas em português mantendo fatos e objetivo.', (previousSummary ? `Anterior: ${previousSummary}\n` : '') + snip, 200)).slice(0, 900) }); }
     catch { return res.status(200).json({ summary: previousSummary }); }
   }
 
