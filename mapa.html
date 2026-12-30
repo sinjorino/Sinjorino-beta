@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sinjorino · Mapa dos Usuários</title>
+<style>
+:root{--ac:#ffd640;--bg:#08070a;--card:#111014;--line:rgba(255,255,255,.1);--ink:#f6f3ec;--mut:#928b80;color-scheme:dark;font-family:system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box;margin:0}body{background:var(--bg);color:var(--ink);padding:20px 16px 56px}
+.wrap{max-width:1040px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+a.back{color:var(--ac);text-decoration:none;font-size:14px;font-weight:600}
+h1{font-size:28px}.sub{color:var(--mut);font-size:14px}
+canvas{width:100%;height:360px;border-radius:20px;background:#0d0c10;border:1px solid rgba(255,214,64,.3);display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.card{padding:16px;border-radius:16px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.tag{align-self:flex-start;padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:600;color:var(--ac);background:rgba(255,214,64,.14);border:1px solid rgba(255,214,64,.35)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">← Voltar para o Sinjorino</a>
+  <div>
+    <h1>Mapa dos Usuários</h1>
+    <p class="sub">Conhecimentos ensinados pela comunidade (<code>ensinar= resposta</code>) e verificados como corretos pela IA.</p>
+  </div>
+  <canvas id="cv"></canvas>
+  <div class="grid" id="grid"></div>
+</div>
+<script>
+const cv=document.getElementById('cv'),grid=document.getElementById('grid');
+fetch('/api/mapa').then(r=>r.json()).then(d=>{
+  const items=d.items||[];
+  const w=cv.clientWidth||800,h=360,dpr=Math.min(2,devicePixelRatio||1);cv.width=w*dpr;cv.height=h*dpr;
+  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);
+  const ox=w/2,oy=h/2,cats=[...new Set(items.map(i=>i.categoria||'Geral'))];
+  cats.forEach((cat,i)=>{
+    const a=(i/Math.max(1,cats.length))*6.283-1.57,rx=Math.min(w*.34,240),ry=Math.min(h*.34,125),x=ox+Math.cos(a)*rx,y=oy+Math.sin(a)*ry;
+    c.strokeStyle='rgba(255,214,64,.38)';c.lineWidth=1.5;c.beginPath();c.moveTo(ox,oy);c.lineTo(x,y);c.stroke();
+    c.fillStyle='#161519';c.strokeStyle='#ffd640';c.beginPath();c.roundRect(x-56,y-15,112,30,15);c.fill();c.stroke();
+    c.fillStyle='#fff';c.font='600 11px system-ui';c.textAlign='center';c.fillText(cat.slice(0,15),x,y+4);
+  });
+  c.fillStyle='#ffd640';c.beginPath();c.arc(ox,oy,40,0,6.283);c.fill();
+  c.fillStyle='#0c0904';c.font='700 11px system-ui';c.textAlign='center';c.fillText('Sinjorino ('+items.length+')',ox,oy+4);
+  if(!items.length){grid.innerHTML='<p style="color:var(--mut)">Nenhum ensinamento verificado ainda. Use <code>ensinar: tema = resposta</code> no chat!</p>';return}
+  items.forEach(it=>{
+    const card=document.createElement('div');card.className='card';
+    const tag=document.createElement('span');tag.className='tag';tag.textContent=it.categoria||'Geral';
+    const q=document.createElement('strong');q.textContent=it.pergunta;
+    const a=document.createElement('p');a.style.cssText='font-size:13.5px;color:#d4cfc6';a.textContent=it.resposta;
+    const by=document.createElement('small');by.style.color='#928b80';by.textContent='por '+(it.autor_nome||'Usuário');
+    card.append(tag,q,a,by);grid.append(card);
+  });
+});
+</script>
+</body>
+</html>
