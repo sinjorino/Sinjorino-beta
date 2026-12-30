@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sinjorino · Admin</title>
+<style>
+:root{--ac:#ffd640;--bg:#08070a;--card:#111014;--line:rgba(255,255,255,.1);--ink:#f6f3ec;--mut:#928b80;--ok:#4ade80;--err:#fb7185;--warn:#fbbf24;color-scheme:dark;font-family:system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box;margin:0}body{background:var(--bg);color:var(--ink);min-height:100vh;padding:18px}
+button,input{font:inherit}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.login{max-width:360px;margin:12vh auto;padding:28px 24px;border-radius:20px;background:var(--card);border:1px solid rgba(255,214,64,.35);display:flex;flex-direction:column;gap:12px}
+.login h1{font-size:22px}.login p{color:var(--mut);font-size:13px}
+.login input{padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:#08070a;color:#fff;outline:0}
+.btn{padding:10px 16px;border-radius:12px;border:1px solid rgba(255,214,64,.5);background:var(--ac);color:#0c0904;font-weight:700;cursor:pointer}
+.btn.sec{background:rgba(255,255,255,.05);color:#fff;border-color:var(--line);font-weight:500}
+.btn.red{background:rgba(251,113,133,.14);color:var(--err);border-color:rgba(251,113,133,.4)}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px}.tab{padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--mut);cursor:pointer;font-size:13px}.tab.on{background:rgba(255,214,64,.16);border-color:var(--ac);color:var(--ac);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.card{padding:16px;border-radius:16px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.pill{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid var(--line);color:var(--mut)}
+.pill.CLOSED,.pill.ok{color:var(--ok);border-color:rgba(74,222,128,.4);background:rgba(74,222,128,.1)}
+.pill.OPEN,.pill.err{color:var(--err);border-color:rgba(251,113,133,.4);background:rgba(251,113,133,.1)}
+.pill.HALF_OPEN,.pill.warn{color:var(--warn);border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.1)}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:14px}
+.uitem{padding:12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.02);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;width:100%;color:inherit}
+.uitem.on{border-color:var(--ac);background:rgba(255,214,64,.08)}
+.list{display:flex;flex-direction:column;gap:8px;max-height:68vh;overflow:auto}
+.sec-h{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--mut);margin-top:12px}
+.box{padding:10px 12px;border-radius:12px;background:#0a090c;border:1px solid var(--line);font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+canvas#mcv{width:100%;height:340px;border-radius:16px;background:#0a090c;border:1px solid var(--line);display:block}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.hide{display:none!important}
+.err-txt{color:var(--err);font-size:13px;min-height:18px}
+@media(max-width:860px){.split{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="login" id="login-view">
+  <h1>Painel Admin · Sinjorino</h1>
+  <p>Acesso restrito. A senha fica somente na Vercel (<code>ADMIN_PASSWORD</code>).</p>
+  <input id="pw" type="password" placeholder="Senha secreta do admin" autocomplete="current-password">
+  <button class="btn" id="login-btn" type="button">Entrar</button>
+  <div class="err-txt" id="login-err"></div>
+</div>
+
+<div class="wrap hide" id="dash-view">
+  <header class="top">
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+      <strong style="font-size:17px">Sinjorino Admin</strong>
+      <span class="pill" id="dia-lbl"></span>
+    </div>
+    <div class="tabs">
+      <button class="tab on" data-t="apis" type="button">APIs &amp; Disjuntores</button>
+      <button class="tab" data-t="users" type="button">Visitantes &amp; Usuários</button>
+      <button class="tab" data-t="mapa" type="button">Mapa dos Usuários</button>
+      <button class="btn sec" id="refresh-btn" type="button">Atualizar</button>
+      <button class="btn red" id="logout-btn" type="button">Sair</button>
+    </div>
+  </header>
+
+  <section id="tab-apis"><div class="grid" id="apis-grid"></div></section>
+
+  <section id="tab-users" class="hide">
+    <div class="row" style="margin-bottom:10px">
+      <div class="tabs" id="ufilters">
+        <button class="tab on" data-f="all" type="button">Todos</button>
+        <button class="tab" data-f="google" type="button">Google</button>
+        <button class="tab" data-f="email" type="button">E-mail</button>
+        <button class="tab" data-f="anon" type="button">Deslogados / Anônimos</button>
+      </div>
+      <span class="pill" id="u-count">0 visitantes</span>
+    </div>
+    <div class="split">
+      <div class="list" id="u-list"></div>
+      <div class="card" id="u-detail"><p style="color:var(--mut);font-size:13px">Selecione um visitante para ver perguntas, cliques, memória e gerar o resumo por IA.</p></div>
+    </div>
+  </section>
+
+  <section id="tab-mapa" class="hide" style="display:flex;flex-direction:column;gap:12px">
+    <canvas id="mcv"></canvas>
+    <div class="grid" id="mapa-list"></div>
+  </section>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+let DATA=null,uFilter='all',selKey='';
+async function post(body){
+  const r=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify(body)});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.error||('Erro '+r.status));
+  return d;
+}
+
+function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
+
+async function loadDash(){
+  try{
+    DATA=await post({action:'dashboard'});
+    $('#login-view').classList.add('hide');$('#dash-view').classList.remove('hide');
+    $('#dia-lbl').textContent='Hoje: '+DATA.dia;
+    renderApis();renderUsers();renderMapa();
+  }catch{
+    $('#login-view').classList.remove('hide');$('#dash-view').classList.add('hide');
+  }
+}
+
+function renderApis(){
+  const g=$('#apis-grid');g.textContent='';
+  (DATA.apis||[]).forEach(a=>{
+    const c=el('div','card');
+    const h=el('div','row');h.append(el('strong','',a.id),el('span','pill '+a.disjuntor,a.disjuntor+(a.cooldownSec?' '+a.cooldownSec+'s':'')));
+    c.append(h,el('div','','Chamadas hoje: '+a.chamadasHoje),el('div','','Erros hoje: '+a.errosHoje));
+    const lim=el('small','',a.limite);lim.style.color='var(--mut)';c.append(lim);
+    g.append(c);
+  });
+}
+
+function renderUsers(){
+  const list=$('#u-list');list.textContent='';
+  const all=DATA.usuarios||[];
+  const arr=all.filter(u=>uFilter==='all'?true:uFilter==='anon'?!u.logado||u.tipoLogin==='anon'||u.tipoLogin==='visitante':u.tipoLogin===uFilter);
+  $('#u-count').textContent=arr.length+' visitantes';
+  arr.forEach(u=>{
+    const b=el('button','uitem'+(u.userKey===selKey?' on':''));b.type='button';
+    const left=el('div');left.append(el('strong','',u.nome));
+    const sm=el('small','',u.email||u.userKey);sm.style.cssText='display:block;color:var(--mut);font-size:11px';left.append(sm);
+    const right=el('div');right.style.textAlign='right';
+    right.append(el('span','pill '+(u.logado?'ok':'warn'),u.tipoLogin));
+    const q=el('small','',u.perguntasHoje+'/100');q.style.cssText='display:block;color:var(--mut);font-size:11px;margin-top:4px';right.append(q);
+    b.append(left,right);
+    b.onclick=()=>{selKey=u.userKey;renderUsers();renderDetail(u)};
+    list.append(b);
+  });
+}
+
+function renderDetail(u){
+  const box=$('#u-detail');box.textContent='';
+  const h=el('div','row');h.append(el('h2','',u.nome),el('span','pill',u.tipoLogin+' · '+u.perguntasHoje+'/100 hoje'));
+  const sumBtn=el('button','btn','Resumir tudo com IA');sumBtn.type='button';
+  const sumBox=el('div','box hide');
+  sumBtn.onclick=async()=>{
+    sumBtn.disabled=true;sumBtn.textContent='Resumindo…';
+    try{const r=await post({action:'resumir_usuario',dados:u});sumBox.textContent=r.summary+'\n(via '+r.provider+')';sumBox.classList.remove('hide')}
+    catch(e){sumBox.textContent=e.message;sumBox.classList.remove('hide')}
+    finally{sumBtn.disabled=false;sumBtn.textContent='Resumir tudo com IA'}
+  };
+  box.append(h,el('small','',u.email||'Sem e-mail (deslogado/anônimo)'),sumBtn,sumBox);
+
+  box.append(el('div','sec-h','O que a IA já sabe ('+u.memorias.length+')'));
+  box.append(el('div','box',u.memorias.length?u.memorias.join('\n• '):'Nada salvo ainda.'));
+
+  box.append(el('div','sec-h','Perguntas recentes ('+u.perguntas.length+')'));
+  box.append(el('div','box',u.perguntas.length?u.perguntas.map(p=>'['+(p.via||'chat')+'] '+p.texto).join('\n'):'Nenhuma pergunta registrada.'));
+
+  box.append(el('div','sec-h','Onde clicou ('+u.cliques.length+')'));
+  box.append(el('div','box',u.cliques.length?u.cliques.map(c=>c.alvo+(c.detalhe?' — '+c.detalhe:'')).join('\n'):'Nenhum clique registrado.'));
+}
+
+function renderMapa(){
+  const items=DATA.mapa||[],g=$('#mapa-list');g.textContent='';
+  items.forEach(it=>{
+    const c=el('div','card'),top=el('div','row');
+    top.append(el('span','pill ok',it.categoria||'Geral'));
+    const del=el('button','btn red','Remover');del.type='button';del.style.padding='4px 10px';
+    del.onclick=async()=>{if(!confirm('Remover este ensinamento?'))return;await post({action:'remover_mapa',id:it.id});loadDash()};
+    top.append(del);
+    c.append(top,el('strong','',it.pergunta),el('div','',it.resposta),el('small','','por '+(it.autor_nome||'Usuário')));
+    g.append(c);
+  });
+  drawMindMap($('#mcv'),items);
+}
+
+function drawMindMap(cv,items){
+  const w=cv.clientWidth||800,h=340,d=Math.min(2,devicePixelRatio||1);cv.width=w*d;cv.height=h*d;
+  const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,w,h);
+  const ox=w/2,oy=h/2,cats=[...new Set(items.map(i=>i.categoria||'Geral'))];
+  cats.forEach((cat,i)=>{
+    const a=(i/(cats.length||1))*6.283-1.57,rx=Math.min(w*.34,210),ry=Math.min(h*.34,115),x=ox+Math.cos(a)*rx,y=oy+Math.sin(a)*ry;
+    c.strokeStyle='rgba(255,214,64,.35)';c.lineWidth=1.5;c.beginPath();c.moveTo(ox,oy);c.lineTo(x,y);c.stroke();
+    c.fillStyle='#17151a';c.strokeStyle='#ffd640';c.beginPath();c.roundRect(x-52,y-14,104,28,14);c.fill();c.stroke();
+    c.fillStyle='#fff';c.font='600 11px system-ui';c.textAlign='center';c.fillText(cat.slice(0,14),x,y+4);
+  });
+  c.fillStyle='#ffd640';c.beginPath();c.arc(ox,oy,34,0,6.283);c.fill();
+  c.fillStyle='#0c0904';c.font='700 11px system-ui';c.textAlign='center';c.fillText('Mapa ('+items.length+')',ox,oy+4);
+}
+
+$('#login-btn').onclick=async()=>{
+  $('#login-err').textContent='';
+  try{await post({action:'login',password:$('#pw').value});$('#pw').value='';loadDash()}
+  catch(e){$('#login-err').textContent=e.message}
+};
+$('#pw').onkeydown=e=>{if(e.key==='Enter')$('#login-btn').click()};
+$('#refresh-btn').onclick=loadDash;
+$('#logout-btn').onclick=async()=>{await post({action:'logout'}).catch(()=>{});location.reload()};
+document.querySelectorAll('.top .tab').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.top .tab').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+  ['apis','users','mapa'].forEach(t=>$('#tab-'+t).classList.toggle('hide',t!==b.dataset.t));
+  if(b.dataset.t==='mapa'&&DATA)drawMindMap($('#mcv'),DATA.mapa||[]);
+});
+document.querySelectorAll('#ufilters .tab').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#ufilters .tab').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+  uFilter=b.dataset.f;renderUsers();
+});
+loadDash();
+</script>
+</body>
+</html>
