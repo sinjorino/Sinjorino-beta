@@ -5,9 +5,18 @@
     "api/chat.js": { "maxDuration": 30 },
     "api/resumo.js": { "maxDuration": 30 },
     "api/visao.js": { "maxDuration": 30 },
+    "api/mapa.js": { "maxDuration": 30 },
+    "api/admin.js": { "maxDuration": 30 },
     "api/ext-chat.js": { "maxDuration": 30 }
   },
   "headers": [
+    {
+      "source": "/admin.html",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" },
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
+    },
     {
       "source": "/(.*)",
       "headers": [
