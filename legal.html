@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sinjorino · Privacidade, Termos e Cookies</title>
+<style>
+:root{--ac:#ffd640;--bg:#08070a;--card:#111014;--line:rgba(255,255,255,.1);--ink:#f6f3ec;--mut:#928b80;color-scheme:dark;font-family:system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box;margin:0}body{background:var(--bg);color:var(--ink);padding:24px 16px 60px;line-height:1.68}
+.wrap{max-width:780px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+a.back{color:var(--ac);text-decoration:none;font-size:14px;font-weight:600}
+h1{font-size:30px;margin-top:6px}h2{font-size:20px;color:var(--ac);margin-bottom:8px}
+.card{padding:22px;border-radius:20px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+p,li{color:#d4cfc6;font-size:14.5px}ul{padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.btn{padding:10px 18px;border-radius:12px;border:1px solid rgba(255,214,64,.5);background:var(--ac);color:#0c0904;font-weight:700;cursor:pointer}
+.btn.sec{background:rgba(255,255,255,.05);color:#fff;border-color:var(--line)}
+small{color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">← Voltar para o Sinjorino</a>
+  <h1>Política de Privacidade, Termos e Cookies</h1>
+  <small>Última atualização: 30 de dezembro de 2026 · Em conformidade com a LGPD (Lei nº 13.709/2018)</small>
+
+  <section class="card" id="privacidade">
+    <h2>1. Política de Privacidade</h2>
+    <p>O <strong>Sinjorino</strong> respeita sua privacidade. Coletamos apenas o necessário para operar o chat, manter sua memória pessoal e melhorar o serviço:</p>
+    <ul>
+      <li><strong>Dados de conta:</strong> e-mail, nome de usuário e provedor de login (Google ou e-mail) via Supabase.</li>
+      <li><strong>Conversas e memória:</strong> mensagens enviadas, fotos para análise e fatos que você pede para lembrar.</li>
+      <li><strong>Dados de uso (mediante consentimento de cookies):</strong> cliques em botões e métricas de uso agregadas para diagnóstico e melhoria.</li>
+      <li><strong>Mapa dos Usuários:</strong> apenas ensinamentos enviados com <code>ensinar=</code> ou <code>ensinar:</code> e <strong>aprovados por verificação de IA</strong> são exibidos publicamente (sem expor seu e-mail).</li>
+      <li><strong>Seus direitos (LGPD):</strong> você pode apagar conversas, limpar memórias ou solicitar exclusão da conta pelo e-mail <strong>sinjorino.eg@gmail.com</strong>.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="termos">
+    <h2>2. Termos de Uso</h2>
+    <ul>
+      <li>O modo gratuito possui limite diário de <strong>100 perguntas por usuário</strong>. Em breve a <strong>Beta</strong> e o <strong>Modo Pro</strong> trarão mais tokens e acesso ampliado.</li>
+      <li>Respostas geradas por IA podem conter imprecisões; verifique informações críticas (saúde, finanças, jurídicas) em fontes oficiais.</li>
+      <li>É proibido tentar invadir, extrair chaves de API, fazer spam, enviar conteúdo ilegal ou tentar burlar limites de segurança.</li>
+      <li>Não envie senhas, documentos bancários ou dados pessoais sensíveis nas mensagens ou fotos.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="cookies">
+    <h2>3. Preferências de Cookies</h2>
+    <p>Usamos armazenamento local/cookies essenciais para login, tema e segurança. Você pode ativar ou desativar cookies de análise de uso a qualquer momento:</p>
+    <div class="row">
+      <div><strong>Cookies essenciais</strong><br><small>Login, sessão segura e tema escolhido (sempre ativos).</small></div>
+      <span style="color:#4ade80;font-weight:600;font-size:13px">Ativo</span>
+    </div>
+    <div class="row">
+      <div><strong>Análise e melhoria</strong><br><small>Ajuda o criador a entender quais recursos são mais usados.</small></div>
+      <input id="ck-ana" type="checkbox" style="width:20px;height:20px;accent-color:#ffd640">
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
+      <button class="btn" id="save-ck" type="button">Salvar preferências</button>
+      <button class="btn sec" id="rej-ck" type="button">Apenas essenciais</button>
+    </div>
+    <small id="ck-msg"></small>
+  </section>
+</div>
+<script>
+const cb=document.getElementById('ck-ana'),msg=document.getElementById('ck-msg');
+cb.checked=localStorage.getItem('sj_cookie_consent')==='all';
+document.getElementById('save-ck').onclick=()=>{
+  localStorage.setItem('sj_cookie_consent',cb.checked?'all':'essential');
+  msg.textContent='Preferências salvas: '+(cb.checked?'Todos aceitos':'Apenas essenciais')+'.';
+};
+document.getElementById('rej-ck').onclick=()=>{
+  cb.checked=false;localStorage.setItem('sj_cookie_consent','essential');
+  msg.textContent='Salvo: apenas cookies essenciais.';
+};
+</script>
+</body>
+</html>
