@@ -21,10 +21,10 @@ const wantsWiki = t => { const s = String(t || '').trim().toLowerCase(); return 
 function buildPrompt({ facts, summary, tone, toneNote, web, wiki, voice, complex, allowSentinel }) {
   const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: 'long', day: 'numeric' });
   const rules = voice
-    ? 'MODO VOZ BUSSY: 2 a 3 frases curtas e naturais (até 260 caracteres), sem markdown, emojis ou listas.'
+    ? 'MODO VOZ BUSSY: 2 a 5 frases curtas e naturais (até 2000 caracteres), sem markdown, emojis ou listas.'
     : complex
-      ? 'Resposta limpa e organizada: 1–2 linhas de resumo + tópicos/passos objetivos + código se pedido.'
-      : 'Resposta resumida e organizada: para papo simples, 2–3 frases; para dúvidas/dicas/explicações, 1 frase de resumo + 3 a 5 tópicos curtos (- **Tópico:** explicação). Sem textão.';
+      ? 'Resposta limpa e organizada: 1–3 linhas de resumo + tópicos/passos objetivos + código se pedido.'
+      : 'Resposta resumida e organizada: para papo simples, 2–5 frases; para dúvidas/dicas/explicações, 1 frase de resumo + 3 a 5 tópicos curtos (- **Tópico:** explicação). Sem textão.';
   const p = [`Você é o Sinjorino (IA brasileira). Hoje: ${hoje}. Tom: ${TONE_MAP[tone] || TONE_MAP.equilibrado}.${toneNote ? ' Extra: ' + String(toneNote).slice(0, 180) : ''}`, rules];
   if (allowSentinel) p.push(`ECONOMIA/PRECISÃO: se a pergunta depender de fato, evento, lançamento, versão, cargo ou dado posterior a SETEMBRO DE 2024 sem certeza absoluta, responda EXATAMENTE e SOMENTE: ${SENTINEL}`);
   if (summary) p.push(`Resumo anterior: ${summary.slice(0, 750)}`);
