@@ -1,136 +1,128 @@
-// Servidor de Mídia do Sinjorino: Imagens (Cloudflare, Hugging Face, Pollinations) e Sons (ElevenLabs, Hugging Face).
-module.exports = async (req, res) => {
-  const SB_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
-  const SB_KEY = process.env.SUPABASE_ANON_KEY;
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
+const GEMINI_LITE = process.env.GEMINI_LITE_MODEL || 'gemini-3.5-flash-lite';
 
-  async function authed() {
-    const t = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-    if (!SB_URL || !SB_KEY || !t) return false;
-    try {
-      const r = await fetch(SB_URL + '/auth/v1/user', { headers: { apikey: SB_KEY, authorization: 'Bearer ' + t } });
-      return r.ok;
-    } catch (e) { return false; }
-  }
+const STYLES = {
+  auto: '',
+  realista: 'photorealistic, ultra detailed, natural lighting, sharp focus, 35mm lens',
+  ilustracao: 'digital illustration, clean lineart, vibrant cohesive colors, stylized art',
+  '3d': '3D Pixar-style render, octane render, soft global illumination, clean textures',
+  anime: 'anime art style, crisp cel shading, expressive lighting, high detail',
+  minimalista: 'minimalist modern design, clean composition, soft shadows, subtle palette',
+};
 
-  if (req.method === 'GET') {
-    return res.status(200).json({
-      status: 'ok',
-      imagem: {
-        cloudflare: !!(process.env.CF_ACCOUNT_ID && process.env.CF_API_TOKEN),
-        huggingface: !!process.env.HF_TOKEN,
-        pollinations: !!process.env.POLLINATIONS_API_KEY
-      },
-      som: {
-        elevenlabs: !!process.env.ELEVENLABS_API_KEY,
-        huggingface: !!process.env.HF_TOKEN
-      }
+function parseBody(req) {
+  if (!req.body) return {};
+  if (typeof req.body === 'string') { try { return JSON.parse(req.body); } catch { return {}; } }
+  return req.body;
+}
+
+async function isAuth(req) {
+  if (process.env.ALLOW_PUBLIC_CHAT === 'true') return true;
+  const m = String(req.headers?.authorization || '').match(/^Bearer\s+(.+)$/i);
+  if (!m || !SUPABASE_URL || !SUPABASE_ANON_KEY) return false;
+  try {
+    const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${m[1].trim()}` },
+      signal: AbortSignal.timeout(2500),
     });
-  }
+    return r.ok;
+  } catch { return false; }
+}
 
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Método não permitido' });
-  if (!(await authed())) return res.status(401).json({ error: 'Entre na sua conta para gerar imagens e sons.' });
-
-  const body = req.body || {};
-  const tipo = body.tipo === 'som' ? 'som' : 'imagem';
-  const prompt = String(body.prompt || '').trim().slice(0, 400);
-  if (!prompt) return res.status(400).json({ error: 'Descreva o que deseja gerar.' });
-
-  // ====== GERAR IMAGEM ======
-  if (tipo === 'imagem') {
-    const erros = [];
-
-    // 1) Cloudflare Workers AI (FLUX.1-schnell)
-    if (process.env.CF_ACCOUNT_ID && process.env.CF_API_TOKEN) {
-      try {
-        const r = await fetch(
-          `https://api.cloudflare.com/client/v4/accounts/${process.env.CF_ACCOUNT_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell`,
-          {
-            method: 'POST',
-            headers: { authorization: 'Bearer ' + process.env.CF_API_TOKEN, 'content-type': 'application/json' },
-            body: JSON.stringify({ prompt, steps: 4 })
-          }
-        );
-        const d = await r.json().catch(() => ({}));
-        if (r.ok && d.result && d.result.image) {
-          return res.status(200).json({ url: 'data:image/jpeg;base64,' + d.result.image, provider: 'cloudflare/flux-1-schnell' });
-        }
-        erros.push('cloudflare:' + r.status);
-      } catch (e) { erros.push('cloudflare:' + e.message); }
-    }
-
-    // 2) Hugging Face Inference (FLUX.1-schnell)
-    if (process.env.HF_TOKEN) {
-      try {
-        const r = await fetch('https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell', {
-          method: 'POST',
-          headers: { authorization: 'Bearer ' + process.env.HF_TOKEN, 'content-type': 'application/json', accept: 'image/jpeg' },
-          body: JSON.stringify({ inputs: prompt })
-        });
-        if (r.ok) {
-          const buf = Buffer.from(await r.arrayBuffer());
-          return res.status(200).json({ url: 'data:image/jpeg;base64,' + buf.toString('base64'), provider: 'huggingface/flux-1-schnell' });
-        }
-        erros.push('hf:' + r.status);
-      } catch (e) { erros.push('hf:' + e.message); }
-    }
-
-    // 3) Pollinations.ai
-    if (process.env.POLLINATIONS_API_KEY) {
-      try {
-        const u = `https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}?model=flux&width=1024&height=1024&nologo=true`;
-        const r = await fetch(u, { headers: { authorization: 'Bearer ' + process.env.POLLINATIONS_API_KEY } });
-        if (r.ok) {
-          const buf = Buffer.from(await r.arrayBuffer());
-          return res.status(200).json({ url: 'data:image/jpeg;base64,' + buf.toString('base64'), provider: 'pollinations/flux' });
-        }
-        erros.push('pollinations:' + r.status);
-      } catch (e) { erros.push('pollinations:' + e.message); }
-    }
-
-    return res.status(502).json({
-      error: 'Não foi possível gerar a imagem agora. Confira suas chaves de imagem na Vercel (Cloudflare, Hugging Face ou Pollinations).',
-      erros
+// Melhora o prompt em PT-BR -> inglês visual curto (opcional e rápido)
+async function enhancePrompt(raw, style) {
+  const key = process.env.GEMINI_API_KEY;
+  const sty = STYLES[style] || '';
+  if (!key || raw.length > 260) return sty ? `${raw}, ${sty}` : raw;
+  try {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_LITE)}:generateContent?key=${encodeURIComponent(key)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: 'Rewrite the user image idea into a concise vivid English prompt (max 35 words) for FLUX image generation. No quotes, no intro, no explanation.' }] },
+        contents: [{ role: 'user', parts: [{ text: sty ? `${raw}. Style: ${sty}` : raw }] }],
+        generationConfig: { maxOutputTokens: 90, thinkingConfig: { thinkingLevel: 'MINIMAL' } },
+      }),
+      signal: AbortSignal.timeout(3500),
     });
+    if (!r.ok) return sty ? `${raw}, ${sty}` : raw;
+    const txt = ((await r.json())?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
+    return txt ? txt.replace(/["']/g, '') : (sty ? `${raw}, ${sty}` : raw);
+  } catch { return sty ? `${raw}, ${sty}` : raw; }
+}
+
+// API 1 (Principal): Cloudflare Workers AI — FLUX.1 [schnell] (10.000 Neurons/dia grátis)
+async function genCloudflare(prompt, seed) {
+  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+  const token = process.env.CLOUDFLARE_API_TOKEN;
+  if (!accountId || !token) throw new Error('CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_API_TOKEN ausentes');
+
+  const r = await fetch(
+    `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/@cf/black-forest-labs/flux-1-schnell`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt: prompt.slice(0, 1200), steps: 4, seed: Number(seed) || Math.floor(Math.random() * 9999999) }),
+      signal: AbortSignal.timeout(16000),
+    }
+  );
+  if (!r.ok) throw new Error(`Cloudflare (${r.status})`);
+  const d = await r.json();
+  const b64 = d?.result?.image || d?.image;
+  if (!b64) throw new Error('Cloudflare retornou imagem vazia');
+  return { url: `data:image/jpeg;base64,${b64}`, provider: 'Cloudflare · FLUX.1' };
+}
+
+// API 2 (Backup): Hugging Face — FLUX.1 [schnell]
+async function genHuggingFace(prompt, seed) {
+  const token = process.env.HF_TOKEN;
+  if (!token) throw new Error('HF_TOKEN ausente');
+  const url = process.env.HF_IMAGE_URL || 'https://api-inference.huggingface.co/models/black-forest-labs/FLUX.1-schnell';
+
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ inputs: prompt.slice(0, 1000), parameters: { seed: Number(seed) || undefined } }),
+    signal: AbortSignal.timeout(18000),
+  });
+  if (!r.ok) throw new Error(`HuggingFace (${r.status})`);
+  const ct = r.headers.get('content-type') || 'image/jpeg';
+  const buf = Buffer.from(await r.arrayBuffer());
+  return { url: `data:${ct};base64,${buf.toString('base64')}`, provider: 'Hugging Face · FLUX.1' };
+}
+
+module.exports = async function handler(req, res) {
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Método não permitido.' });
+
+  if (!(await isAuth(req))) return res.status(401).json({ error: 'Entre com sua conta para gerar imagens.' });
+
+  const body = parseBody(req);
+  if (body.tipo === 'som') {
+    return res.status(410).json({ error: 'A criação de som foi desativada nesta versão.' });
   }
 
-  // ====== GERAR SOM / ÁUDIO ======
-  const erros = [];
+  const prompt = String(body.prompt || '').trim().slice(0, 500);
+  if (!prompt) return res.status(400).json({ error: 'Descreva a imagem.' });
 
-  // 1) ElevenLabs Sound Effects
-  if (process.env.ELEVENLABS_API_KEY) {
-    try {
-      const r = await fetch('https://api.elevenlabs.io/v1/sound-generation', {
-        method: 'POST',
-        headers: { 'xi-api-key': process.env.ELEVENLABS_API_KEY, 'content-type': 'application/json' },
-        body: JSON.stringify({ text: prompt, duration_seconds: 5, model_id: 'eleven_text_to_sound_v2' })
-      });
-      if (r.ok) {
-        const buf = Buffer.from(await r.arrayBuffer());
-        return res.status(200).json({ url: 'data:audio/mpeg;base64,' + buf.toString('base64'), provider: 'elevenlabs/sfx', titulo: prompt });
-      }
-      erros.push('elevenlabs:' + r.status);
-    } catch (e) { erros.push('elevenlabs:' + e.message); }
-  }
+  const ratio = ['1:1', '16:9', '9:16', '4:3'].includes(body.ratio) ? body.ratio : '1:1';
+  const style = STYLES[body.style] !== undefined ? body.style : 'auto';
+  const seed = Number(body.seed) || Math.floor(Math.random() * 9999999) + 1;
 
-  // 2) Hugging Face MusicGen
-  if (process.env.HF_TOKEN) {
+  const enhancedPrompt = await enhancePrompt(prompt, style);
+  const errs = [];
+
+  for (const fn of [genCloudflare, genHuggingFace]) {
     try {
-      const r = await fetch('https://router.huggingface.co/hf-inference/models/facebook/musicgen-small', {
-        method: 'POST',
-        headers: { authorization: 'Bearer ' + process.env.HF_TOKEN, 'content-type': 'application/json' },
-        body: JSON.stringify({ inputs: prompt })
-      });
-      if (r.ok) {
-        const ct = r.headers.get('content-type') || 'audio/flac';
-        const buf = Buffer.from(await r.arrayBuffer());
-        return res.status(200).json({ url: `data:${ct};base64,` + buf.toString('base64'), provider: 'huggingface/musicgen', titulo: prompt });
-      }
-      erros.push('hf-audio:' + r.status);
-    } catch (e) { erros.push('hf-audio:' + e.message); }
+      const out = await fn(enhancedPrompt, seed);
+      return res.status(200).json({ ...out, enhancedPrompt, ratio, style, seed });
+    } catch (e) {
+      errs.push(e.message || String(e));
+    }
   }
 
   return res.status(502).json({
-    error: 'Nenhuma API externa de som respondeu agora.',
-    erros
+    error: 'Configure CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN (grátis) ou HF_TOKEN na Vercel. Detalhes: ' + errs.join(' | '),
   });
 };
