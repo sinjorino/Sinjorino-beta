@@ -167,6 +167,18 @@ module.exports = async function handler(req, res) {
 
     if (!verifyAdmin(req)) return res.status(401).json({ error: 'Acesso negado.' });
 
+    if (body.action === 'manutencao') {
+      if (typeof body.ligar === 'boolean') {
+        await sbServiceFetch('config_site?on_conflict=chave', {
+          method: 'POST',
+          headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify({ chave: 'manutencao', valor: body.ligar ? 'on' : 'off' }),
+        });
+      }
+      const r = await sbServiceFetch('config_site?chave=eq.manutencao&select=valor');
+      return res.status(200).json({ ligado: r?.[0]?.valor === 'on' });
+    }
+
     if (body.action === 'rastrear_ip') {
       const targetIp = String(body.ip || '').trim() || ip;
       if (!net.isIP(targetIp)) {
