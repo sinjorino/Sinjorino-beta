@@ -42,7 +42,7 @@ function setSecurityCors(req, res) {
   }
   res.setHeader('Vary', 'Origin');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Admin-Token');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'no-store');
 }
@@ -85,18 +85,15 @@ function getAdminSecret() {
 }
 
 function signAdminToken() {
-  const payload = Buffer.from(JSON.stringify({ role: 'admin', exp: Date.now() + 8 * 3600_000 })).toString('base64url');
+  const payload = Buffer.from(JSON.stringify({ role: 'admin', exp: Date.now() + 2 * 3600_000 })).toString('base64url');
   const sig = crypto.createHmac('sha256', getAdminSecret()).update(payload).digest('base64url');
   return `${payload}.${sig}`;
 }
 
 function verifyAdmin(req) {
   try {
-    const rawCookie = String(req.headers?.cookie || '');
-    const parts = rawCookie.split(';').map(s => s.trim());
-    const found = parts.find(p => p.startsWith(ADM_COOKIE + '='));
-    if (!found) return false;
-    const token = decodeURIComponent(found.slice(ADM_COOKIE.length + 1));
+    // Exige header X-Admin-Token (mantido só em RAM na aba aberta — pede senha toda vez que abrir a página)
+    const token = String(req.headers?.['x-admin-token'] || req.headers?.['X-Admin-Token'] || '').trim();
     const dot = token.indexOf('.');
     if (dot <= 0) return false;
     const payload = token.slice(0, dot);
@@ -208,12 +205,14 @@ async function getAuthUser(req) {
     });
     if (!r.ok) return null;
     const user = await r.json();
-    return user?.id ? { user, token } : null;
+    // Bloqueia visitantes/anônimos: só aceita usuário logado (Google)
+    if (!user?.id || user?.is_anonymous) return null;
+    return { user, token };
   } catch { return null; }
 }
 
 async function isAuth(req) {
-  return process.env.ALLOW_PUBLIC_CHAT === 'true' || Boolean(await getAuthUser(req));
+  return Boolean(await getAuthUser(req));
 }
 
 async function loadSharedMemory(token, conversaId) {
