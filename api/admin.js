@@ -34,7 +34,6 @@ function isPrivateIp(ip) {
 async function lookupIpGeo(ip) {
   const safeIp = encodeURIComponent(ip);
 
-  // 1. ipwho.is
   try {
     const r = await fetch(`https://ipwho.is/${safeIp}`, { signal: AbortSignal.timeout(4000) });
     if (r.ok) {
@@ -67,7 +66,6 @@ async function lookupIpGeo(ip) {
     }
   } catch {}
 
-  // 2. geojs.io
   try {
     const r = await fetch(`https://get.geojs.io/v1/ip/geo/${safeIp}.json`, { signal: AbortSignal.timeout(4000) });
     if (r.ok) {
@@ -94,7 +92,6 @@ async function lookupIpGeo(ip) {
     }
   } catch {}
 
-  // 3. ipapi.co
   try {
     const r = await fetch(`https://ipapi.co/${safeIp}/json/`, {
       headers: { 'User-Agent': 'SinjoroAdmin/3.0' },
@@ -170,7 +167,6 @@ module.exports = async function handler(req, res) {
 
     if (!verifyAdmin(req)) return res.status(401).json({ error: 'Acesso negado.' });
 
-    // RASTREADOR DE IP
     if (body.action === 'rastrear_ip') {
       const targetIp = String(body.ip || '').trim() || ip;
       if (!net.isIP(targetIp)) {
@@ -214,6 +210,7 @@ module.exports = async function handler(req, res) {
           email: u.email || null,
           ip: null,
           ips: [],
+          geo: null,
           tipoLogin: prov,
           logado: !u.is_anonymous,
           ultimoAcesso: u.last_sign_in_at || u.created_at,
@@ -233,6 +230,7 @@ module.exports = async function handler(req, res) {
             email: ev.email || null,
             ip: null,
             ips: [],
+            geo: null,
             tipoLogin: ev.provedor_login || 'visitante',
             logado: Boolean(ev.user_id),
             ultimoAcesso: ev.criado_em,
@@ -247,6 +245,12 @@ module.exports = async function handler(req, res) {
         if (ev.ip) {
           if (!entry.ip) entry.ip = ev.ip;
           if (!entry.ips.includes(ev.ip) && entry.ips.length < 10) entry.ips.push(ev.ip);
+        }
+        if (ev.lat !== null && ev.lat !== undefined && ev.lon !== null && ev.lon !== undefined && !entry.geo) {
+          const lat = Number(ev.lat), lon = Number(ev.lon);
+          if (Number.isFinite(lat) && Number.isFinite(lon)) {
+            entry.geo = { lat, lon, precisao: ev.loc_precisao || null, em: ev.criado_em };
+          }
         }
         if (ev.tipo === 'pergunta' && entry.perguntas.length < 25) entry.perguntas.push({ texto: ev.detalhe, em: ev.criado_em, via: ev.alvo });
         else if (ev.tipo === 'clique' && entry.cliques.length < 25) entry.cliques.push({ alvo: ev.alvo, detalhe: ev.detalhe, em: ev.criado_em });
