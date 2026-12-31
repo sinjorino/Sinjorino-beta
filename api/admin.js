@@ -42,9 +42,8 @@ module.exports = async function handler(req, res) {
 
     const body = parseBody(req);
     const ip = getClientIp(req);
-    const isHttps = req.headers?.['x-forwarded-proto'] === 'https' || process.env.VERCEL === '1';
-    const secFlag = isHttps ? ' Secure;' : '';
 
+    // LOGIN (retorna token para ficar só na memória da aba — sempre pede senha ao reabrir)
     if (body.action === 'login') {
       const lim = checkLoginLimit(ip);
       if (!lim.ok) return res.status(429).json({ error: `Muitas tentativas. Aguarde ${lim.waitSec}s.` });
@@ -55,12 +54,12 @@ module.exports = async function handler(req, res) {
         return res.status(401).json({ error: 'Senha incorreta.' });
       }
       const token = signAdminToken();
-      res.setHeader('Set-Cookie', `${ADM_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly;${secFlag} SameSite=Strict; Max-Age=28800`);
-      return res.status(200).json({ ok: true });
+      res.setHeader('Set-Cookie', `${ADM_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0`);
+      return res.status(200).json({ ok: true, token });
     }
 
     if (body.action === 'logout') {
-      res.setHeader('Set-Cookie', `${ADM_COOKIE}=; Path=/; HttpOnly;${secFlag} SameSite=Strict; Max-Age=0`);
+      res.setHeader('Set-Cookie', `${ADM_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0`);
       return res.status(200).json({ ok: true });
     }
 
@@ -212,6 +211,39 @@ module.exports = async function handler(req, res) {
         sbServiceFetch('eventos_usuario?user_id=is.null', { method: 'DELETE', headers: { Prefer: 'return=minimal' } }).catch(() => null),
         sbServiceFetch('uso_diario?chave=not.like.u:*', { method: 'DELETE', headers: { Prefer: 'return=minimal' } }).catch(() => null),
       ]);
+      return res.status(200).json({ ok: true });
+    }
+
+    // APAGAR TODOS OS DADOS DO SISTEMA
+    if (body.action === 'apagar_tudo') {
+      const apagarMapa = Boolean(body.apagarMapa);
+      const apagarAuth = Boolean(body.apagarAuth);
+
+      await Promise.all([
+        sbServiceFetch('eventos_usuario?criado_em=not.is.null', { method: 'DELETE', headers: { Prefer: 'return=minimal' } }).catch(() => null),
+        sbServiceFetch('uso_diario?dia=not.is.null', { method: 'DELETE', headers: { Prefer: 'return=minimal' } }).catch(() => null),
+        sbServiceFetch('api_uso?dia=not.is.null', { method: 'DELETE', headers: { Prefer: 'return=minimal' } }).catch(() => null),
+        sbServiceFetch('memorias?id=not.is.null', { method: 'DELETE', headers: { Prefer: 'return=minimal' } }).catch(() => null),
+        sbServiceFetch('mensagens?id=not.is.null', { method: 'DELETE', headers: { Prefer: 'return=minimal' } }).catch(() => null),
+      ]);
+      await sbServiceFetch('conversas?id=not.is.null', { method: 'DELETE', headers: { Prefer: 'return=minimal' } }).catch(() => null);
+
+      if (apagarMapa) {
+        await sbServiceFetch('mapa_usuarios?id=not.is.null', { method: 'DELETE', headers: { Prefer: 'return=minimal' } }).catch(() => null);
+      }
+
+      if (apagarAuth && SUPABASE_URL && SUPABASE_SERVICE_KEY) {
+        const users = await fetchAuthUsers();
+        await Promise.all(users.map(u =>
+          fetch(`${SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(u.id)}`, {
+            method: 'DELETE',
+            headers: { apikey: SUPABASE_SERVICE_KEY, Authorization: `Bearer ${SUPABASE_SERVICE_KEY}` },
+            signal: AbortSignal.timeout(4500),
+          }).catch(() => null)
+        ));
+      }
+
+      for (const k of Object.keys(USAGE_MEM)) delete USAGE_MEM[k];
       return res.status(200).json({ ok: true });
     }
 
