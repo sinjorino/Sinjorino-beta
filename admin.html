@@ -14,7 +14,7 @@ button,input{font:inherit}
 .login-logo{width:76px;height:76px;margin:0 auto 2px;filter:drop-shadow(0 0 18px rgba(255,214,64,.28))}
 .login h1{font-size:24px;letter-spacing:-.02em}.login p{color:var(--mut);font-size:13px;line-height:1.5}
 .login input{padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:#08070a;color:#fff;outline:0;text-align:left}
-.btn{padding:10px 16px;border-radius:12px;border:1px solid rgba(255,214,64,.5);background:var(--ac);color:#0c0904;font-weight:700;cursor:pointer}
+.btn{padding:10px 16px;border-radius:12px;border:1px solid rgba(255,214,64,.5);background:var(--ac);color:#0c0904;font-weight:700;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 .btn.sec{background:rgba(255,255,255,.05);color:#fff;border-color:var(--line);font-weight:500}
 .btn.red{background:rgba(251,113,133,.14);color:var(--err);border-color:rgba(251,113,133,.4)}
 .btn.sm{padding:5px 10px;font-size:12px;border-radius:9px}
@@ -38,18 +38,25 @@ canvas#mcv{width:100%;height:340px;border-radius:16px;background:#0a090c;border:
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .chk{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--mut);cursor:pointer}
 .chk input{accent-color:var(--err);width:15px;height:15px}
-.search-in{padding:9px 14px;border-radius:12px;border:1px solid var(--line);background:#0a090c;color:#fff;outline:0;min-width:250px;flex:1;max-width:380px}
+.search-in{padding:9px 14px;border-radius:12px;border:1px solid var(--line);background:#0a090c;color:#fff;outline:0;min-width:220px;flex:1;max-width:380px}
 .ip-table-wrap{overflow-x:auto;border-radius:16px;border:1px solid var(--line);background:var(--card)}
 .ip-table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}
 .ip-table th{padding:12px 14px;border-bottom:1px solid var(--line);font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--mut);background:rgba(255,255,255,.02)}
 .ip-table td{padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.05);vertical-align:middle}
 .ip-table tr:last-child td{border-bottom:0}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.tracker-card{padding:18px;border-radius:18px;background:var(--card);border:1px solid rgba(255,214,64,.35);display:flex;flex-direction:column;gap:12px}
+.tracker-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:14px;align-items:stretch}
+.tracker-kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.kv-item{padding:10px 12px;border-radius:12px;background:#0a090c;border:1px solid var(--line)}
+.kv-item small{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin-bottom:3px}
+.kv-item b{font-size:13px;color:#fff;word-break:break-word}
+.map-frame{width:100%;min-height:240px;height:100%;border:1px solid var(--line);border-radius:14px;background:#0a090c}
 .modal-bg{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:rgba(4,3,6,.84);backdrop-filter:blur(10px)}
 .modal-card{width:min(420px,100%);padding:22px;border-radius:20px;background:var(--card);border:1px solid rgba(251,113,133,.45);display:flex;flex-direction:column;gap:12px}
 .hide{display:none!important}
 .err-txt{color:var(--err);font-size:13px;min-height:18px}
-@media(max-width:860px){.split{grid-template-columns:1fr}}
+@media(max-width:860px){.split,.tracker-grid,.tracker-kv{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -99,7 +106,7 @@ canvas#mcv{width:100%;height:340px;border-radius:16px;background:#0a090c;border:
     <div class="tabs">
       <button class="tab on" data-t="apis" type="button">APIs &amp; Disjuntores</button>
       <button class="tab" data-t="users" type="button">Visitantes &amp; Usuários</button>
-      <button class="tab" data-t="ips" type="button">IPs &amp; Acessos</button>
+      <button class="tab" data-t="ips" type="button">IPs &amp; Rastreador</button>
       <button class="tab" data-t="mapa" type="button">Mapa dos Usuários</button>
       <button class="btn sec" id="refresh-btn" type="button">Atualizar</button>
       <button class="btn red" id="wipe-all-btn" type="button">Apagar todos os dados</button>
@@ -128,9 +135,27 @@ canvas#mcv{width:100%;height:340px;border-radius:16px;background:#0a090c;border:
     </div>
   </section>
 
-  <section id="tab-ips" class="hide" style="display:flex;flex-direction:column;gap:12px">
+  <section id="tab-ips" class="hide" style="display:flex;flex-direction:column;gap:14px">
+    <!-- RASTREADOR DE IP -->
+    <div class="tracker-card">
+      <div class="row">
+        <div>
+          <strong style="font-size:16px">Rastreador de IP</strong>
+          <small style="display:block;color:var(--mut);font-size:12px">Descubra cidade/região aproximada, provedor (ISP), ASN e mapa de qualquer IP público.</small>
+        </div>
+        <span class="pill code" id="track-src">Pronto</span>
+      </div>
+      <div class="row">
+        <input class="search-in mono" id="track-ip-in" placeholder="Digite ou cole um IP (ex.: 8.8.8.8) ou clique em Rastrear abaixo">
+        <button class="btn" id="track-ip-btn" type="button">Rastrear IP</button>
+        <button class="btn sec" id="track-myip-btn" type="button">Meu IP</button>
+      </div>
+      <div class="err-txt" id="track-err"></div>
+      <div id="track-res" class="hide"></div>
+    </div>
+
     <div class="row">
-      <input class="search-in" id="ip-search" placeholder="Filtrar por Usuário 01, nome, e-mail ou IP…">
+      <input class="search-in" id="ip-search" placeholder="Filtrar tabela por Usuário 01, nome, e-mail ou IP…">
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <span class="pill code" id="ip-total">0 IPs únicos</span>
         <span class="pill" id="ip-users-count">0 com IP</span>
@@ -193,6 +218,92 @@ function openTab(t){
   document.querySelectorAll('.top .tab').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
   ['apis','users','ips','mapa'].forEach(k=>$('#tab-'+k).classList.toggle('hide',k!==t));
   if(t==='mapa'&&DATA)drawMindMap($('#mcv'),DATA.mapa||[]);
+}
+
+async function trackIp(ip){
+  openTab('ips');
+  if(ip!==undefined)$('#track-ip-in').value=ip;
+  const target=$('#track-ip-in').value.trim();
+  $('#track-err').textContent='';
+  $('#track-src').textContent='Rastreando…';
+  $('#track-ip-btn').disabled=true;
+  try{
+    const g=await post({action:'rastrear_ip',ip:target});
+    $('#track-ip-in').value=g.ip||target;
+    $('#track-src').textContent='via '+(g.fonte||'IP');
+    renderTrackerResult(g);
+    $('#tab-ips').scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(e){
+    $('#track-src').textContent='Erro';
+    $('#track-err').textContent=e.message||'Erro ao rastrear IP.';
+    $('#track-res').classList.add('hide');
+  }finally{
+    $('#track-ip-btn').disabled=false;
+  }
+}
+
+function renderTrackerResult(g){
+  const box=$('#track-res');
+  box.textContent='';
+  box.classList.remove('hide');
+
+  const grid=el('div','tracker-grid');
+  const left=el('div');left.style.cssText='display:flex;flex-direction:column;gap:10px';
+
+  const kv=el('div','tracker-kv');
+  const addKv=(lbl,val)=>{
+    const item=el('div','kv-item');
+    item.append(el('small','',lbl),el('b','',val||'—'));
+    kv.append(item);
+  };
+  addKv('IP Rastreado',g.ip+(g.tipo?' ('+g.tipo+')':''));
+  addKv('Localização',[g.cidade,g.estado,g.pais].filter(Boolean).join(', ')+(g.codigoPais?' ['+g.codigoPais+']':''));
+  addKv('Provedor (ISP)',g.isp||g.org);
+  addKv('ASN / Rede',[g.asn,g.org!==g.isp?g.org:''].filter(Boolean).join(' · '));
+  addKv('CEP aprox. / Fuso',[g.cep,g.fuso].filter(Boolean).join(' · '));
+  addKv('Coordenadas',g.lat!==null&&g.lon!==null?(g.lat.toFixed(4)+', '+g.lon.toFixed(4)):'—');
+  left.append(kv);
+
+  if(Array.isArray(g.flags)&&g.flags.length){
+    const fl=el('div','row');fl.style.justifyContent='flex-start';
+    g.flags.forEach(f=>fl.append(el('span','pill warn',f)));
+    left.append(fl);
+  }
+
+  const sameUsers=(DATA?.usuarios||[]).filter(u=>u.ip===g.ip||(u.ips||[]).includes(g.ip));
+  const uBox=el('div','box',sameUsers.length
+    ?'Usuários com este IP: '+sameUsers.map(u=>(u.codigo?u.codigo+' · ':'')+u.nome).join(', ')
+    :'Nenhum usuário salvo no Sinjoro possui este IP.');
+  left.append(uBox);
+
+  const note=el('small','','Obs.: geolocalização por IP aponta a região do provedor de internet (não é endereço residencial exato).');
+  note.style.color='var(--mut)';
+  left.append(note);
+
+  const right=el('div');right.style.cssText='display:flex;flex-direction:column;gap:8px';
+  if(g.lat!==null&&g.lon!==null){
+    const lat=Number(g.lat),lon=Number(g.lon),d=0.08;
+    const ifr=document.createElement('iframe');
+    ifr.className='map-frame';
+    ifr.loading='lazy';
+    ifr.referrerPolicy='no-referrer';
+    ifr.src=`https://www.openstreetmap.org/export/embed.html?bbox=${lon-d},${lat-d},${lon+d},${lat+d}&layer=mapnik&marker=${lat},${lon}`;
+
+    const links=el('div','row');links.style.justifyContent='flex-start';
+    const osm=el('a','btn sec sm','Abrir no OpenStreetMap');
+    osm.href=`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=12/${lat}/${lon}`;
+    osm.target='_blank';osm.rel='noopener noreferrer';
+    const gm=el('a','btn sm','Abrir no Google Maps');
+    gm.href=`https://www.google.com/maps?q=${lat},${lon}`;
+    gm.target='_blank';gm.rel='noopener noreferrer';
+    links.append(osm,gm);
+    right.append(ifr,links);
+  }else{
+    right.append(el('div','box','Sem coordenadas geográficas disponíveis para este IP.'));
+  }
+
+  grid.append(left,right);
+  box.append(grid);
 }
 
 async function loadDash(){
@@ -269,8 +380,10 @@ function renderDetail(u){
 
   const actions=el('div','row');
   const sumBtn=el('button','btn','Resumir tudo com IA');sumBtn.type='button';
+  const trackBtn=u.ip?el('button','btn sec','Rastrear IP'):null;
+  if(trackBtn){trackBtn.type='button';trackBtn.onclick=()=>trackIp(u.ip)}
   const forgetBtn=el('button','btn red','Esquecer usuário');forgetBtn.type='button';
-  actions.append(sumBtn,forgetBtn);
+  if(trackBtn)actions.append(sumBtn,trackBtn,forgetBtn);else actions.append(sumBtn,forgetBtn);
 
   let authChk=null;
   if(u.userId){
@@ -355,7 +468,9 @@ function renderIps(){
       const span=el('span','mono',u.ip);
       const cp=el('button','btn sec sm','Copiar');cp.type='button';
       cp.onclick=()=>{navigator.clipboard?.writeText(u.ip).then(()=>{cp.textContent='✓';setTimeout(()=>cp.textContent='Copiar',1200)})};
-      wrap.append(span,cp);tdIp.append(wrap);
+      const trk=el('button','btn sm','Rastrear');trk.type='button';
+      trk.onclick=()=>trackIp(u.ip);
+      wrap.append(span,cp,trk);tdIp.append(wrap);
     }else{
       const none=el('span','','Não registrado');none.style.color='var(--mut)';tdIp.append(none);
     }
@@ -425,6 +540,9 @@ $('#pw').onkeydown=e=>{if(e.key==='Enter')$('#login-btn').click()};
 $('#refresh-btn').onclick=loadDash;
 $('#logout-btn').onclick=()=>{ADMIN_TOKEN='';location.reload()};
 $('#ip-search').oninput=renderIps;
+$('#track-ip-btn').onclick=()=>trackIp();
+$('#track-myip-btn').onclick=()=>trackIp('');
+$('#track-ip-in').onkeydown=e=>{if(e.key==='Enter')trackIp()};
 $('#forget-anon-btn').onclick=async()=>{
   if(!confirm('Apagar TODOS os registros de visitantes deslogados (IPs, perguntas e cliques sem conta)?'))return;
   const b=$('#forget-anon-btn');b.disabled=true;b.textContent='Limpando…';
