@@ -133,7 +133,7 @@ async function sbServiceFetch(path, opts = {}) {
   try { return JSON.parse(txt); } catch { return null; }
 }
 
-async function logUserEvent({ userKey, userId, email, loginProvider, tipo, alvo, detalhe, ip }) {
+async function logUserEvent({ userKey, userId, email, loginProvider, tipo, alvo, detalhe, ip, lat, lon, locPrecisao }) {
   const row = {
     user_key: String(userKey || 'anon').slice(0, 80),
     user_id: userId || null,
@@ -144,6 +144,11 @@ async function logUserEvent({ userKey, userId, email, loginProvider, tipo, alvo,
     detalhe: String(detalhe || '').slice(0, 400),
     ip: ip ? String(ip).slice(0, 80) : null,
   };
+  if (Number.isFinite(Number(lat)) && Number.isFinite(Number(lon))) {
+    row.lat = Number(lat);
+    row.lon = Number(lon);
+    if (Number.isFinite(Number(locPrecisao))) row.loc_precisao = Math.round(Number(locPrecisao));
+  }
   try {
     await sbServiceFetch('eventos_usuario', {
       method: 'POST',
@@ -152,9 +157,8 @@ async function logUserEvent({ userKey, userId, email, loginProvider, tipo, alvo,
     });
   } catch (err) {
     console.error('[logUserEvent]', err?.message || err);
-    // Se a coluna ip ainda não existir no Supabase, salva o restante para não perder o evento
-    if (/ip/i.test(String(err?.message || ''))) {
-      delete row.ip;
+    if (/(ip|lat|lon|loc_precisao)/i.test(String(err?.message || ''))) {
+      delete row.ip; delete row.lat; delete row.lon; delete row.loc_precisao;
       await sbServiceFetch('eventos_usuario', {
         method: 'POST',
         headers: { Prefer: 'return=minimal' },
@@ -167,9 +171,7 @@ async function logUserEvent({ userKey, userId, email, loginProvider, tipo, alvo,
 async function verifyAndSaveTeaching({ pergunta, resposta, autorId, autorNome }) {
   const qRaw = String(pergunta || '').trim().slice(0, 160);
   const aRaw = String(resposta || '').trim().slice(0, 400);
-  if (!aRaw || aRaw.length < 3) {
-    return { approved: false, reason: 'Resposta muito curta.' };
-  }
+  if (!aRaw || aRaw.length < 3) return { approved: false, reason: 'Resposta muito curta.' };
 
   const sys = 'Você modera o Mapa dos Usuários do Sinjorino. Avalie o ensinamento e responda SOMENTE JSON válido: {"approved":true/false,"categoria":"1 palavra","pergunta":"tema curto","resposta":"resposta clara e correta","motivo":"motivo curto se reprovar"}. Reprove spam, ofensa, dado pessoal ou informação falsa.';
   const prompt = `Tema: "${qRaw || 'deduzir pelo conteúdo'}"\nResposta: "${aRaw}"`;
@@ -180,9 +182,7 @@ async function verifyAndSaveTeaching({ pergunta, resposta, autorId, autorNome })
       { id: 'gemini:lite', run: () => callGemini(MODELS.geminiFast, sys, [{ role: 'user', content: prompt }], 220, 5000) },
     ]);
     const parsed = safeParseJSON(r.text);
-    if (!parsed || !parsed.approved) {
-      return { approved: false, reason: parsed?.motivo || 'Conteúdo inválido ou impreciso.' };
-    }
+    if (!parsed || !parsed.approved) return { approved: false, reason: parsed?.motivo || 'Conteúdo inválido ou impreciso.' };
     const finalQ = String(parsed.pergunta || qRaw || 'Conhecimento').slice(0, 140);
     const finalA = String(parsed.resposta || aRaw).slice(0, 400);
     const cat = String(parsed.categoria || 'Geral').slice(0, 30);
