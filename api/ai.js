@@ -92,7 +92,6 @@ function signAdminToken() {
 
 function verifyAdmin(req) {
   try {
-    // Exige header X-Admin-Token (mantido só em RAM na aba aberta — pede senha toda vez que abrir a página)
     const token = String(req.headers?.['x-admin-token'] || req.headers?.['X-Admin-Token'] || '').trim();
     const dot = token.indexOf('.');
     if (dot <= 0) return false;
@@ -124,11 +123,88 @@ async function sbServiceFetch(path, opts = {}) {
     headers,
     signal: opts.signal || AbortSignal.timeout(4500),
   });
-  if (!r.ok) throw httpErr(`Supabase (${r.status})`, r.status);
+  if (!r.ok) {
+    const msg = await r.text().catch(() => '');
+    throw httpErr(`Supabase (${r.status}): ${msg.slice(0, 140)}`, r.status);
+  }
   if (r.status === 204) return null;
   const txt = await r.text();
   if (!txt) return null;
   try { return JSON.parse(txt); } catch { return null; }
+}
+
+async function logUserEvent({ userKey, userId, email, loginProvider, tipo, alvo, detalhe, ip }) {
+  const row = {
+    user_key: String(userKey || 'anon').slice(0, 80),
+    user_id: userId || null,
+    email: email || null,
+    provedor_login: loginProvider || 'google',
+    tipo: tipo || 'clique',
+    alvo: String(alvo || '').slice(0, 80),
+    detalhe: String(detalhe || '').slice(0, 400),
+    ip: ip ? String(ip).slice(0, 80) : null,
+  };
+  try {
+    await sbServiceFetch('eventos_usuario', {
+      method: 'POST',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify(row),
+    });
+  } catch (err) {
+    console.error('[logUserEvent]', err?.message || err);
+    // Se a coluna ip ainda não existir no Supabase, salva o restante para não perder o evento
+    if (/ip/i.test(String(err?.message || ''))) {
+      delete row.ip;
+      await sbServiceFetch('eventos_usuario', {
+        method: 'POST',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify(row),
+      }).catch(() => null);
+    }
+  }
+}
+
+async function verifyAndSaveTeaching({ pergunta, resposta, autorId, autorNome }) {
+  const qRaw = String(pergunta || '').trim().slice(0, 160);
+  const aRaw = String(resposta || '').trim().slice(0, 400);
+  if (!aRaw || aRaw.length < 3) {
+    return { approved: false, reason: 'Resposta muito curta.' };
+  }
+
+  const sys = 'Você modera o Mapa dos Usuários do Sinjorino. Avalie o ensinamento e responda SOMENTE JSON válido: {"approved":true/false,"categoria":"1 palavra","pergunta":"tema curto","resposta":"resposta clara e correta","motivo":"motivo curto se reprovar"}. Reprove spam, ofensa, dado pessoal ou informação falsa.';
+  const prompt = `Tema: "${qRaw || 'deduzir pelo conteúdo'}"\nResposta: "${aRaw}"`;
+
+  try {
+    const r = await runFailover([
+      { id: 'groq:20b', run: () => callGroq(MODELS.groqFast, sys, [{ role: 'user', content: prompt }], 220, 5000) },
+      { id: 'gemini:lite', run: () => callGemini(MODELS.geminiFast, sys, [{ role: 'user', content: prompt }], 220, 5000) },
+    ]);
+    const parsed = safeParseJSON(r.text);
+    if (!parsed || !parsed.approved) {
+      return { approved: false, reason: parsed?.motivo || 'Conteúdo inválido ou impreciso.' };
+    }
+    const finalQ = String(parsed.pergunta || qRaw || 'Conhecimento').slice(0, 140);
+    const finalA = String(parsed.resposta || aRaw).slice(0, 400);
+    const cat = String(parsed.categoria || 'Geral').slice(0, 30);
+    const nome = String(autorNome || 'Usuário').slice(0, 60);
+
+    try {
+      await sbServiceFetch('mapa_usuarios', {
+        method: 'POST',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ autor_id: autorId || null, autor_nome: nome, categoria: cat, pergunta: finalQ, resposta: finalA }),
+      });
+    } catch {
+      await sbServiceFetch('mapa_usuarios', {
+        method: 'POST',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ autor_nome: nome, categoria: cat, pergunta: finalQ, resposta: finalA }),
+      });
+    }
+    return { approved: true, categoria: cat, pergunta: finalQ, resposta: finalA };
+  } catch (err) {
+    return { approved: false, reason: err?.message || 'Erro ao verificar.' };
+  }
 }
 
 function isBreakerOpen(id) {
@@ -205,7 +281,6 @@ async function getAuthUser(req) {
     });
     if (!r.ok) return null;
     const user = await r.json();
-    // Bloqueia visitantes/anônimos: só aceita usuário logado (Google)
     if (!user?.id || user?.is_anonymous) return null;
     return { user, token };
   } catch { return null; }
@@ -434,7 +509,8 @@ module.exports = {
   MODELS, ADM_COOKIE, SUPABASE_URL, SUPABASE_SERVICE_KEY, USAGE_MEM, todayKey,
   setSecurityCors, getClientIp, safeCompare, redactSecrets,
   checkLoginLimit, noteLoginFail, signAdminToken, verifyAdmin,
-  parseBody, sbServiceFetch, getAuthUser, isAuth, loadSharedMemory, updateConvTitle,
+  parseBody, sbServiceFetch, logUserEvent, verifyAndSaveTeaching,
+  getAuthUser, isAuth, loadSharedMemory, updateConvTitle,
   isBreakerOpen, recordSuccess, recordFailure, getBreakerStatus, runFailover,
   callGroq, callGemini, searchWeb, searchWiki, ttsAzure, ttsGemini,
   httpErr, noKeyErr, safeParseJSON,
