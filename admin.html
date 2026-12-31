@@ -51,7 +51,7 @@ canvas#mcv{width:100%;height:340px;border-radius:16px;background:#0a090c;border:
 .kv-item{padding:10px 12px;border-radius:12px;background:#0a090c;border:1px solid var(--line)}
 .kv-item small{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin-bottom:3px}
 .kv-item b{font-size:13px;color:#fff;word-break:break-word}
-.map-frame{width:100%;min-height:240px;height:100%;border:1px solid var(--line);border-radius:14px;background:#0a090c}
+.map-frame{width:100%;min-height:220px;height:100%;border:1px solid var(--line);border-radius:14px;background:#0a090c}
 .modal-bg{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:rgba(4,3,6,.84);backdrop-filter:blur(10px)}
 .modal-card{width:min(420px,100%);padding:22px;border-radius:20px;background:var(--card);border:1px solid rgba(251,113,133,.45);display:flex;flex-direction:column;gap:12px}
 .hide{display:none!important}
@@ -106,7 +106,7 @@ canvas#mcv{width:100%;height:340px;border-radius:16px;background:#0a090c;border:
     <div class="tabs">
       <button class="tab on" data-t="apis" type="button">APIs &amp; Disjuntores</button>
       <button class="tab" data-t="users" type="button">Visitantes &amp; Usuários</button>
-      <button class="tab" data-t="ips" type="button">IPs &amp; Rastreador</button>
+      <button class="tab" data-t="ips" type="button">IPs, GPS &amp; Rastreador</button>
       <button class="tab" data-t="mapa" type="button">Mapa dos Usuários</button>
       <button class="btn sec" id="refresh-btn" type="button">Atualizar</button>
       <button class="btn red" id="wipe-all-btn" type="button">Apagar todos os dados</button>
@@ -131,22 +131,21 @@ canvas#mcv{width:100%;height:340px;border-radius:16px;background:#0a090c;border:
     </div>
     <div class="split">
       <div class="list" id="u-list"></div>
-      <div class="card" id="u-detail"><p style="color:var(--mut);font-size:13px">Selecione um usuário para ver código, IP, perguntas, cliques, memória, resumo por IA ou esquecê-lo.</p></div>
+      <div class="card" id="u-detail"><p style="color:var(--mut);font-size:13px">Selecione um usuário para ver código, IP, localização GPS, perguntas, cliques, memória ou esquecê-lo.</p></div>
     </div>
   </section>
 
   <section id="tab-ips" class="hide" style="display:flex;flex-direction:column;gap:14px">
-    <!-- RASTREADOR DE IP -->
     <div class="tracker-card">
       <div class="row">
         <div>
-          <strong style="font-size:16px">Rastreador de IP</strong>
-          <small style="display:block;color:var(--mut);font-size:12px">Descubra cidade/região aproximada, provedor (ISP), ASN e mapa de qualquer IP público.</small>
+          <strong style="font-size:16px">Rastreador de IP &amp; Visualizador de Mapa</strong>
+          <small style="display:block;color:var(--mut);font-size:12px">Rastreie qualquer IP público ou clique em <b>Ver GPS</b> para ver a localização autorizada de um usuário no mapa.</small>
         </div>
         <span class="pill code" id="track-src">Pronto</span>
       </div>
       <div class="row">
-        <input class="search-in mono" id="track-ip-in" placeholder="Digite ou cole um IP (ex.: 8.8.8.8) ou clique em Rastrear abaixo">
+        <input class="search-in mono" id="track-ip-in" placeholder="Digite ou cole um IP (ex.: 8.8.8.8) ou clique abaixo">
         <button class="btn" id="track-ip-btn" type="button">Rastrear IP</button>
         <button class="btn sec" id="track-myip-btn" type="button">Meu IP</button>
       </div>
@@ -158,6 +157,7 @@ canvas#mcv{width:100%;height:340px;border-radius:16px;background:#0a090c;border:
       <input class="search-in" id="ip-search" placeholder="Filtrar tabela por Usuário 01, nome, e-mail ou IP…">
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <span class="pill code" id="ip-total">0 IPs únicos</span>
+        <span class="pill ok" id="gps-users-count">0 com GPS</span>
         <span class="pill" id="ip-users-count">0 com IP</span>
       </div>
     </div>
@@ -168,7 +168,7 @@ canvas#mcv{width:100%;height:340px;border-radius:16px;background:#0a090c;border:
             <th>Código</th>
             <th>Usuário</th>
             <th>IP Principal</th>
-            <th>Outros IPs</th>
+            <th>GPS Autorizado</th>
             <th>Último acesso</th>
             <th>Ações</th>
           </tr>
@@ -187,7 +187,7 @@ canvas#mcv{width:100%;height:340px;border-radius:16px;background:#0a090c;border:
 <div class="modal-bg hide" id="wipe-modal">
   <div class="modal-card">
     <h2 style="color:var(--err);font-size:20px">Apagar TODOS os dados</h2>
-    <p style="color:var(--mut);font-size:13px;line-height:1.5">Isso apaga permanentemente todos os registros de <strong>IPs, eventos, perguntas, cliques, memórias, conversas e uso diário</strong>.</p>
+    <p style="color:var(--mut);font-size:13px;line-height:1.5">Isso apaga permanentemente todos os registros de <strong>IPs, localizações GPS, eventos, perguntas, cliques, memórias, conversas e uso diário</strong>.</p>
     <label class="chk"><input type="checkbox" id="wipe-mapa">Também apagar o Mapa dos Usuários</label>
     <label class="chk"><input type="checkbox" id="wipe-auth">Também remover todas as contas do Supabase Auth</label>
     <div class="row" style="justify-content:flex-end;margin-top:6px">
@@ -214,10 +214,49 @@ function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=
 function codeOf(u,i){return u.codigo||('Usuário '+String(i+1).padStart(2,'0'))}
 function fmtDate(iso){if(!iso)return'—';try{return new Date(iso).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}catch{return iso}}
 
+function makeOsmEmbed(lat,lon,delta=0.04){
+  const nLat=Number(lat),nLon=Number(lon);
+  const wrap=el('div');wrap.style.cssText='display:flex;flex-direction:column;gap:8px';
+  const ifr=document.createElement('iframe');
+  ifr.className='map-frame';ifr.loading='lazy';ifr.referrerPolicy='no-referrer';
+  ifr.src=`https://www.openstreetmap.org/export/embed.html?bbox=${nLon-delta},${nLat-delta},${nLon+delta},${nLat+delta}&layer=mapnik&marker=${nLat},${nLon}`;
+  const links=el('div','row');links.style.justifyContent='flex-start';
+  const osm=el('a','btn sec sm','Abrir no OpenStreetMap');
+  osm.href=`https://www.openstreetmap.org/?mlat=${nLat}&mlon=${nLon}#map=15/${nLat}/${nLon}`;
+  osm.target='_blank';osm.rel='noopener noreferrer';
+  const gm=el('a','btn sm','Abrir no Google Maps');
+  gm.href=`https://www.google.com/maps?q=${nLat},${nLon}`;
+  gm.target='_blank';gm.rel='noopener noreferrer';
+  links.append(osm,gm);wrap.append(ifr,links);
+  return wrap;
+}
+
 function openTab(t){
   document.querySelectorAll('.top .tab').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
   ['apis','users','ips','mapa'].forEach(k=>$('#tab-'+k).classList.toggle('hide',k!==t));
   if(t==='mapa'&&DATA)drawMindMap($('#mcv'),DATA.mapa||[]);
+}
+
+function showGpsInTracker(u){
+  if(!u?.geo)return;
+  openTab('ips');
+  $('#track-err').textContent='';
+  $('#track-src').textContent='GPS autorizado ('+(u.codigo||u.nome)+')';
+  const box=$('#track-res');box.textContent='';box.classList.remove('hide');
+  const grid=el('div','tracker-grid');
+  const left=el('div');left.style.cssText='display:flex;flex-direction:column;gap:10px';
+  const kv=el('div','tracker-kv');
+  const addKv=(l,v)=>{const it=el('div','kv-item');it.append(el('small','',l),el('b','',v||'—'));kv.append(it)};
+  addKv('Usuário',(u.codigo?u.codigo+' · ':'')+u.nome);
+  addKv('Coordenadas GPS',u.geo.lat.toFixed(5)+', '+u.geo.lon.toFixed(5));
+  addKv('Precisão',u.geo.precisao?'±'+u.geo.precisao+' metros':'—');
+  addKv('Atualizado em',fmtDate(u.geo.em));
+  addKv('IP atual',u.ip||'Não registrado');
+  addKv('E-mail',u.email||'Sem e-mail');
+  left.append(kv,el('div','box','Localização compartilhada pelo usuário para personalizar as respostas e ajudar melhor.'));
+  grid.append(left,makeOsmEmbed(u.geo.lat,u.geo.lon,0.015));
+  box.append(grid);
+  $('#tab-ips').scrollIntoView({behavior:'smooth',block:'start'});
 }
 
 async function trackIp(ip){
@@ -243,19 +282,11 @@ async function trackIp(ip){
 }
 
 function renderTrackerResult(g){
-  const box=$('#track-res');
-  box.textContent='';
-  box.classList.remove('hide');
-
+  const box=$('#track-res');box.textContent='';box.classList.remove('hide');
   const grid=el('div','tracker-grid');
   const left=el('div');left.style.cssText='display:flex;flex-direction:column;gap:10px';
-
   const kv=el('div','tracker-kv');
-  const addKv=(lbl,val)=>{
-    const item=el('div','kv-item');
-    item.append(el('small','',lbl),el('b','',val||'—'));
-    kv.append(item);
-  };
+  const addKv=(lbl,val)=>{const item=el('div','kv-item');item.append(el('small','',lbl),el('b','',val||'—'));kv.append(item)};
   addKv('IP Rastreado',g.ip+(g.tipo?' ('+g.tipo+')':''));
   addKv('Localização',[g.cidade,g.estado,g.pais].filter(Boolean).join(', ')+(g.codigoPais?' ['+g.codigoPais+']':''));
   addKv('Provedor (ISP)',g.isp||g.org);
@@ -271,46 +302,21 @@ function renderTrackerResult(g){
   }
 
   const sameUsers=(DATA?.usuarios||[]).filter(u=>u.ip===g.ip||(u.ips||[]).includes(g.ip));
-  const uBox=el('div','box',sameUsers.length
+  left.append(el('div','box',sameUsers.length
     ?'Usuários com este IP: '+sameUsers.map(u=>(u.codigo?u.codigo+' · ':'')+u.nome).join(', ')
-    :'Nenhum usuário salvo no Sinjoro possui este IP.');
-  left.append(uBox);
+    :'Nenhum usuário salvo no Sinjoro possui este IP.'));
 
   const note=el('small','','Obs.: geolocalização por IP aponta a região do provedor de internet (não é endereço residencial exato).');
   note.style.color='var(--mut)';
   left.append(note);
 
-  const right=el('div');right.style.cssText='display:flex;flex-direction:column;gap:8px';
-  if(g.lat!==null&&g.lon!==null){
-    const lat=Number(g.lat),lon=Number(g.lon),d=0.08;
-    const ifr=document.createElement('iframe');
-    ifr.className='map-frame';
-    ifr.loading='lazy';
-    ifr.referrerPolicy='no-referrer';
-    ifr.src=`https://www.openstreetmap.org/export/embed.html?bbox=${lon-d},${lat-d},${lon+d},${lat+d}&layer=mapnik&marker=${lat},${lon}`;
-
-    const links=el('div','row');links.style.justifyContent='flex-start';
-    const osm=el('a','btn sec sm','Abrir no OpenStreetMap');
-    osm.href=`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=12/${lat}/${lon}`;
-    osm.target='_blank';osm.rel='noopener noreferrer';
-    const gm=el('a','btn sm','Abrir no Google Maps');
-    gm.href=`https://www.google.com/maps?q=${lat},${lon}`;
-    gm.target='_blank';gm.rel='noopener noreferrer';
-    links.append(osm,gm);
-    right.append(ifr,links);
-  }else{
-    right.append(el('div','box','Sem coordenadas geográficas disponíveis para este IP.'));
-  }
-
+  const right=g.lat!==null&&g.lon!==null?makeOsmEmbed(g.lat,g.lon,0.08):el('div','box','Sem coordenadas geográficas para este IP.');
   grid.append(left,right);
   box.append(grid);
 }
 
 async function loadDash(){
-  if(!ADMIN_TOKEN){
-    $('#login-view').classList.remove('hide');$('#dash-view').classList.add('hide');
-    return;
-  }
+  if(!ADMIN_TOKEN){$('#login-view').classList.remove('hide');$('#dash-view').classList.add('hide');return}
   try{
     DATA=await post({action:'dashboard'});
     (DATA.usuarios||[]).forEach((u,i)=>{if(!u.codigo)u.codigo=codeOf(u,i)});
@@ -318,8 +324,7 @@ async function loadDash(){
     $('#dia-lbl').textContent='Hoje: '+DATA.dia;
     renderApis();renderUsers();renderIps();renderMapa();
   }catch(e){
-    ADMIN_TOKEN='';
-    $('#login-view').classList.remove('hide');$('#dash-view').classList.add('hide');
+    ADMIN_TOKEN='';$('#login-view').classList.remove('hide');$('#dash-view').classList.add('hide');
     $('#login-err').textContent=e.message||'Sessão expirada.';
   }
 }
@@ -345,6 +350,7 @@ function renderUsers(){
     const left=el('div');
     const topLine=el('div');topLine.style.cssText='display:flex;align-items:center;gap:6px;flex-wrap:wrap';
     topLine.append(el('span','pill code',codeOf(u,i)),el('strong','',u.nome));
+    if(u.geo)topLine.append(el('span','pill ok','GPS ✓'));
     const subTxt=(u.email||u.userKey)+(u.ip?' · IP '+u.ip:'');
     const sm=el('small','',subTxt);sm.style.cssText='display:block;color:var(--mut);font-size:11px;margin-top:4px';
     left.append(topLine,sm);
@@ -359,7 +365,7 @@ function renderUsers(){
 
 async function forgetUser(u,full,onDone){
   const label=(u.codigo?u.codigo+' · ':'')+u.nome;
-  const msg='Esquecer "'+label+'"?\nIsso apaga IP, perguntas, cliques, memórias e conversas'+(full?' E remove a conta de login.':' deste usuário.');
+  const msg='Esquecer "'+label+'"?\nIsso apaga IP, GPS, perguntas, cliques, memórias e conversas'+(full?' E remove a conta de login.':' deste usuário.');
   if(!confirm(msg))return false;
   await post({action:'esquecer_usuario',userKey:u.userKey,userId:u.userId,apagarAuth:full});
   selKey='';
@@ -380,10 +386,10 @@ function renderDetail(u){
 
   const actions=el('div','row');
   const sumBtn=el('button','btn','Resumir tudo com IA');sumBtn.type='button';
-  const trackBtn=u.ip?el('button','btn sec','Rastrear IP'):null;
-  if(trackBtn){trackBtn.type='button';trackBtn.onclick=()=>trackIp(u.ip)}
+  actions.append(sumBtn);
+  if(u.ip){const tb=el('button','btn sec','Rastrear IP');tb.type='button';tb.onclick=()=>trackIp(u.ip);actions.append(tb)}
   const forgetBtn=el('button','btn red','Esquecer usuário');forgetBtn.type='button';
-  if(trackBtn)actions.append(sumBtn,trackBtn,forgetBtn);else actions.append(sumBtn,forgetBtn);
+  actions.append(forgetBtn);
 
   let authChk=null;
   if(u.userId){
@@ -417,6 +423,12 @@ function renderDetail(u){
 
   box.append(sumBox);
 
+  if(u.geo){
+    box.append(el('div','sec-h','Localização GPS autorizada'));
+    box.append(el('div','box mono',`Lat: ${u.geo.lat.toFixed(5)} | Lon: ${u.geo.lon.toFixed(5)}${u.geo.precisao?' (±'+u.geo.precisao+'m)':''}\nAtualizado: ${fmtDate(u.geo.em)}`));
+    box.append(makeOsmEmbed(u.geo.lat,u.geo.lon,0.015));
+  }
+
   if(Array.isArray(u.ips)&&u.ips.length){
     box.append(el('div','sec-h','IPs registrados ('+u.ips.length+')'));
     box.append(el('div','box mono',u.ips.join('\n')));
@@ -436,10 +448,11 @@ function renderIps(){
   const tbody=$('#ip-tbody');tbody.textContent='';
   const all=DATA.usuarios||[];
   const q=($('#ip-search')?.value||'').trim().toLowerCase();
-  const uniq=new Set();let withIp=0;
-  all.forEach(u=>{if(u.ip)withIp++;(u.ips||[]).forEach(x=>uniq.add(x))});
+  const uniq=new Set();let withIp=0,withGps=0;
+  all.forEach(u=>{if(u.ip)withIp++;if(u.geo)withGps++;(u.ips||[]).forEach(x=>uniq.add(x))});
   $('#ip-total').textContent=uniq.size+(uniq.size===1?' IP único':' IPs únicos');
   $('#ip-users-count').textContent=withIp+' com IP';
+  $('#gps-users-count').textContent=withGps+' com GPS';
 
   const arr=all.filter(u=>{
     if(!q)return true;
@@ -475,11 +488,18 @@ function renderIps(){
       const none=el('span','','Não registrado');none.style.color='var(--mut)';tdIp.append(none);
     }
 
-    const others=(u.ips||[]).filter(x=>x!==u.ip);
-    const tdOthers=el('td','mono',others.length?others.join(', '):'—');
-    tdOthers.style.cssText='color:var(--mut);font-size:12px';
+    const tdGps=document.createElement('td');
+    if(u.geo){
+      const wrap=el('div');wrap.style.cssText='display:flex;align-items:center;gap:6px;flex-wrap:wrap';
+      wrap.append(el('span','pill ok',u.geo.lat.toFixed(3)+', '+u.geo.lon.toFixed(3)));
+      const vb=el('button','btn sec sm','Ver GPS');vb.type='button';
+      vb.onclick=()=>showGpsInTracker(u);
+      wrap.append(vb);tdGps.append(wrap);
+    }else{
+      const none=el('span','','Não autorizado');none.style.color='var(--mut)';tdGps.append(none);
+    }
 
-    const tdLast=el('td','',fmtDate(u.ultimoAcesso));
+    const tdLast=document.createElement('td','',fmtDate(u.ultimoAcesso));
     tdLast.style.cssText='color:var(--mut);font-size:12px;white-space:nowrap';
 
     const tdActs=document.createElement('td');
@@ -494,7 +514,7 @@ function renderIps(){
     };
     actBox.append(viewBtn,delBtn);tdActs.append(actBox);
 
-    tr.append(tdCode,tdUser,tdIp,tdOthers,tdLast,tdActs);
+    tr.append(tdCode,tdUser,tdIp,tdGps,tdLast,tdActs);
     tbody.append(tr);
   });
 }
