@@ -108,6 +108,7 @@ canvas#mcv{width:100%;height:340px;border-radius:16px;background:#0a090c;border:
       <button class="tab" data-t="users" type="button">Visitantes &amp; Usuários</button>
       <button class="tab" data-t="ips" type="button">IPs, GPS &amp; Rastreador</button>
       <button class="tab" data-t="mapa" type="button">Mapa dos Usuários</button>
+      <button class="btn sec" id="manut-btn" type="button">Manutenção: …</button>
       <button class="btn sec" id="refresh-btn" type="button">Atualizar</button>
       <button class="btn red" id="wipe-all-btn" type="button">Apagar todos os dados</button>
       <button class="btn red" id="logout-btn" type="button">Sair</button>
@@ -316,6 +317,7 @@ function renderTrackerResult(g){
 }
 
 async function loadDash(){
+  manut();
   if(!ADMIN_TOKEN){$('#login-view').classList.remove('hide');$('#dash-view').classList.add('hide');return}
   try{
     DATA=await post({action:'dashboard'});
@@ -558,6 +560,19 @@ $('#login-btn').onclick=async()=>{
 };
 $('#pw').onkeydown=e=>{if(e.key==='Enter')$('#login-btn').click()};
 $('#refresh-btn').onclick=loadDash;
+let manutLigada=false;
+async function manut(ligar){
+  const b=$('#manut-btn');
+  try{
+    const r=await post(ligar===undefined?{action:'manutencao'}:{action:'manutencao',ligar});
+    manutLigada=r.ligado;
+    b.textContent='Manutenção: '+(manutLigada?'LIGADA':'desligada');
+    b.className='btn '+(manutLigada?'red':'sec');
+  }catch(e){b.textContent='Manutenção: erro';alert(e.message)}
+}
+$('#manut-btn').onclick=()=>{
+  if(confirm(manutLigada?'Voltar o site ao normal?':'Colocar o site em manutenção?'))manut(!manutLigada);
+};
 $('#logout-btn').onclick=()=>{ADMIN_TOKEN='';location.reload()};
 $('#ip-search').oninput=renderIps;
 $('#track-ip-btn').onclick=()=>trackIp();
