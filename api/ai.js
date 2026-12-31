@@ -1,5 +1,9 @@
+const crypto = require('crypto');
+
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
+const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const ADM_COOKIE = 'sj_adm';
 const UA = 'SinjorinoBot/3.0 (https://sinjorino.vercel.app; sinjorino.eg@gmail.com)';
 
 const MODELS = {
@@ -12,9 +16,125 @@ const MODELS = {
   openRouterVis: process.env.OPENROUTER_VISION_MODEL || 'google/gemini-3.5-flash-lite',
 };
 
-// Disjuntor (circuit breaker) independente por provedor/modelo
+// Disjuntor (circuit breaker), uso e rate-limit de login em memória
 const BREAKERS = (globalThis.__sinjorinoBreakers = globalThis.__sinjorinoBreakers || {});
+const USAGE_MEM = (globalThis.__sinjorinoUsage = globalThis.__sinjorinoUsage || {});
+const LOGIN_FAILS = (globalThis.__sinjorinoLoginFails = globalThis.__sinjorinoLoginFails || {});
+
 const getBreaker = id => (BREAKERS[id] ||= { state: 'CLOSED', fails: 0, openUntil: 0, lastErr: '' });
+
+function todayKey() {
+  // Data atual no fuso de Brasília (UTC-3)
+  return new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+}
+
+function setSecurityCors(req, res) {
+  const origin = String(req.headers?.origin || '');
+  const host = String(req.headers?.host || '');
+  const sameHost = host && (origin === `https://${host}` || origin === `http://${host}`);
+  const allowed =
+    sameHost ||
+    origin === 'https://sinjorino.vercel.app' ||
+    /^https:\/\/sinjorino-[a-z0-9-]+\.vercel\.app$/i.test(origin) ||
+    /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+
+  if (origin && allowed) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+  }
+  res.setHeader('Vary', 'Origin');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'no-store');
+}
+
+function getClientIp(req) {
+  const xf = req.headers?.['x-forwarded-for'] || req.headers?.['x-real-ip'] || req.socket?.remoteAddress || 'unknown';
+  return String(xf).split(',')[0].trim();
+}
+
+function safeCompare(a, b) {
+  const sa = String(a ?? '');
+  const sb = String(b ?? '');
+  const ha = crypto.createHash('sha256').update(sa).digest();
+  const hb = crypto.createHash('sha256').update(sb).digest();
+  return crypto.timingSafeEqual(ha, hb) && sa.length === sb.length;
+}
+
+function redactSecrets(text) {
+  return String(text || '')
+    .replace(/\b(sk-[A-Za-z0-9_-]{12,}|gsk_[A-Za-z0-9_-]{12,}|AIza[A-Za-z0-9_-]{16,}|sb_secret_[A-Za-z0-9_-]+)\b/g, '[OCULTO]')
+    .replace(/Bearer\s+[A-Za-z0-9._-]{16,}/gi, 'Bearer [OCULTO]')
+    .replace(/eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g, '[JWT_OCULTO]');
+}
+
+function checkLoginLimit(ip) {
+  const rec = LOGIN_FAILS[ip];
+  if (!rec || Date.now() >= rec.until) return { ok: true, waitSec: 0 };
+  return { ok: false, waitSec: Math.max(1, Math.ceil((rec.until - Date.now()) / 1000)) };
+}
+
+function noteLoginFail(ip) {
+  const rec = (LOGIN_FAILS[ip] ||= { fails: 0, until: 0 });
+  if (Date.now() >= rec.until) rec.fails = 0;
+  rec.fails += 1;
+  if (rec.fails >= 5) rec.until = Date.now() + 5 * 60_000;
+}
+
+function getAdminSecret() {
+  return process.env.ADMIN_SECRET || process.env.ADMIN_PASSWORD || SUPABASE_SERVICE_KEY || 'sinjorino-fallback-secret';
+}
+
+function signAdminToken() {
+  const payload = Buffer.from(JSON.stringify({ role: 'admin', exp: Date.now() + 8 * 3600_000 })).toString('base64url');
+  const sig = crypto.createHmac('sha256', getAdminSecret()).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function verifyAdmin(req) {
+  try {
+    const rawCookie = String(req.headers?.cookie || '');
+    const parts = rawCookie.split(';').map(s => s.trim());
+    const found = parts.find(p => p.startsWith(ADM_COOKIE + '='));
+    if (!found) return false;
+    const token = decodeURIComponent(found.slice(ADM_COOKIE.length + 1));
+    const dot = token.indexOf('.');
+    if (dot <= 0) return false;
+    const payload = token.slice(0, dot);
+    const sig = token.slice(dot + 1);
+    if (!payload || !sig) return false;
+    const expectedSig = crypto.createHmac('sha256', getAdminSecret()).update(payload).digest('base64url');
+    if (!safeCompare(sig, expectedSig)) return false;
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return data?.role === 'admin' && Number(data?.exp) > Date.now();
+  } catch {
+    return false;
+  }
+}
+
+async function sbServiceFetch(path, opts = {}) {
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) {
+    if (opts.method && opts.method !== 'GET') throw new Error('SUPABASE_SERVICE_KEY não configurada na Vercel.');
+    return [];
+  }
+  const headers = {
+    apikey: SUPABASE_SERVICE_KEY,
+    Authorization: `Bearer ${SUPABASE_SERVICE_KEY}`,
+    'Content-Type': 'application/json',
+    ...(opts.headers || {}),
+  };
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    ...opts,
+    headers,
+    signal: opts.signal || AbortSignal.timeout(4500),
+  });
+  if (!r.ok) throw httpErr(`Supabase (${r.status})`, r.status);
+  if (r.status === 204) return null;
+  const txt = await r.text();
+  if (!txt) return null;
+  try { return JSON.parse(txt); } catch { return null; }
+}
 
 function isBreakerOpen(id) {
   const b = getBreaker(id);
@@ -314,7 +434,10 @@ function safeParseJSON(raw) {
 }
 
 module.exports = {
-  MODELS, parseBody, getAuthUser, isAuth, loadSharedMemory, updateConvTitle,
+  MODELS, ADM_COOKIE, SUPABASE_URL, SUPABASE_SERVICE_KEY, USAGE_MEM, todayKey,
+  setSecurityCors, getClientIp, safeCompare, redactSecrets,
+  checkLoginLimit, noteLoginFail, signAdminToken, verifyAdmin,
+  parseBody, sbServiceFetch, getAuthUser, isAuth, loadSharedMemory, updateConvTitle,
   isBreakerOpen, recordSuccess, recordFailure, getBreakerStatus, runFailover,
   callGroq, callGemini, searchWeb, searchWiki, ttsAzure, ttsGemini,
   httpErr, noKeyErr, safeParseJSON,
