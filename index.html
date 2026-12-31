@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>Sinjorino — Inteligência que conversa</title>
+<script>fetch('/api/config').then(r=>r.json()).then(c=>{if(c.manutencao)location.replace('/manutencao.html')}).catch(()=>{})</script>
 <meta name="description" content="Sinjorino 3.0 — assistente de IA em português com memória compartilhada, busca atualizada, leitura de fotos, Mapa dos Usuários e modo de voz Bussy.">
 <link rel="canonical" href="https://sinjorino.vercel.app/">
 <meta property="og:type" content="website">
