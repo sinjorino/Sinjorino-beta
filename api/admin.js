@@ -45,7 +45,6 @@ module.exports = async function handler(req, res) {
     const isHttps = req.headers?.['x-forwarded-proto'] === 'https' || process.env.VERCEL === '1';
     const secFlag = isHttps ? ' Secure;' : '';
 
-    // LOGIN SECRETO DO SINJORO
     if (body.action === 'login') {
       const lim = checkLoginLimit(ip);
       if (!lim.ok) return res.status(429).json({ error: `Muitas tentativas. Aguarde ${lim.waitSec}s.` });
@@ -169,7 +168,6 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    // ESQUECER UM USUÁRIO
     if (body.action === 'esquecer_usuario') {
       const userKey = String(body.userKey || '').trim();
       const userId = String(body.userId || '').trim();
@@ -209,7 +207,6 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({ ok: true });
     }
 
-    // ESQUECER TODOS OS VISITANTES DESLOGADOS
     if (body.action === 'esquecer_deslogados') {
       await Promise.all([
         sbServiceFetch('eventos_usuario?user_id=is.null', { method: 'DELETE', headers: { Prefer: 'return=minimal' } }).catch(() => null),
@@ -218,7 +215,6 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({ ok: true });
     }
 
-    // IA RESUME TUDO SOBRE UM USUÁRIO PARA O SINJORO
     if (body.action === 'resumir_usuario') {
       const info = redactSecrets(JSON.stringify(body.dados || {}).slice(0, 3500));
       const sys = 'Você é o analista interno do Sinjoro (admin do Sinjorino). Resuma em português em 4 a 6 tópicos curtos: perfil do visitante, principais perguntas, onde clicou, o que a IA já sabe dele e 1 sugestão para melhorar o app.';
@@ -233,7 +229,6 @@ module.exports = async function handler(req, res) {
       }
     }
 
-    // MODERAÇÃO DO MAPA DOS USUÁRIOS
     if (body.action === 'remover_mapa' && body.id) {
       await sbServiceFetch(`mapa_usuarios?id=eq.${encodeURIComponent(body.id)}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
       return res.status(200).json({ ok: true });
