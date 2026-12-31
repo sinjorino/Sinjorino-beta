@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sinjoro · Admin/Creator · Egüart</title>
+<title>Sinjorino · Admin</title>
 <style>
 :root{--ac:#ffd640;--bg:#08070a;--card:#111014;--line:rgba(255,255,255,.1);--ink:#f6f3ec;--mut:#928b80;--ok:#4ade80;--err:#fb7185;--warn:#fbbf24;color-scheme:dark;font-family:system-ui,-apple-system,sans-serif}
 *{box-sizing:border-box;margin:0}body{background:var(--bg);color:var(--ink);min-height:100vh;padding:18px}
@@ -19,7 +19,7 @@ button,input{font:inherit}
 .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
 .tabs{display:flex;flex-wrap:wrap;gap:8px}.tab{padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--mut);cursor:pointer;font-size:13px}.tab.on{background:rgba(255,214,64,.16);border-color:var(--ac);color:var(--ac);font-weight:600}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
-.card{padding:16px;border-radius:16px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.card{padding:16px;border-radius:16px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
 .pill{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid var(--line);color:var(--mut)}
 .pill.CLOSED,.pill.ok{color:var(--ok);border-color:rgba(74,222,128,.4);background:rgba(74,222,128,.1)}
 .pill.OPEN,.pill.err{color:var(--err);border-color:rgba(251,113,133,.4);background:rgba(251,113,133,.1)}
@@ -28,10 +28,12 @@ button,input{font:inherit}
 .uitem{padding:12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.02);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;width:100%;color:inherit}
 .uitem.on{border-color:var(--ac);background:rgba(255,214,64,.08)}
 .list{display:flex;flex-direction:column;gap:8px;max-height:68vh;overflow:auto}
-.sec-h{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--mut);margin-top:12px}
+.sec-h{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--mut);margin-top:8px}
 .box{padding:10px 12px;border-radius:12px;background:#0a090c;border:1px solid var(--line);font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
 canvas#mcv{width:100%;height:340px;border-radius:16px;background:#0a090c;border:1px solid var(--line);display:block}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.chk{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--mut);cursor:pointer}
+.chk input{accent-color:var(--err);width:15px;height:15px}
 .hide{display:none!important}
 .err-txt{color:var(--err);font-size:13px;min-height:18px}
 @media(max-width:860px){.split{grid-template-columns:1fr}}
@@ -71,11 +73,14 @@ canvas#mcv{width:100%;height:340px;border-radius:16px;background:#0a090c;border:
         <button class="tab" data-f="email" type="button">E-mail</button>
         <button class="tab" data-f="anon" type="button">Deslogados / Anônimos</button>
       </div>
-      <span class="pill" id="u-count">0 visitantes</span>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <span class="pill" id="u-count">0 visitantes</span>
+        <button class="btn red" id="forget-anon-btn" type="button" style="padding:6px 12px;font-size:12px">Esquecer deslogados</button>
+      </div>
     </div>
     <div class="split">
       <div class="list" id="u-list"></div>
-      <div class="card" id="u-detail"><p style="color:var(--mut);font-size:13px">Selecione um visitante para ver perguntas, cliques, memória e gerar o resumo por IA.</p></div>
+      <div class="card" id="u-detail"><p style="color:var(--mut);font-size:13px">Selecione um visitante para ver IP, perguntas, cliques, memória, resumo por IA ou esquecê-lo.</p></div>
     </div>
   </section>
 
@@ -127,7 +132,8 @@ function renderUsers(){
   arr.forEach(u=>{
     const b=el('button','uitem'+(u.userKey===selKey?' on':''));b.type='button';
     const left=el('div');left.append(el('strong','',u.nome));
-    const sm=el('small','',u.email||u.userKey);sm.style.cssText='display:block;color:var(--mut);font-size:11px';left.append(sm);
+    const subTxt=(u.email||u.userKey)+(u.ip?' · IP '+u.ip:'');
+    const sm=el('small','',subTxt);sm.style.cssText='display:block;color:var(--mut);font-size:11px';left.append(sm);
     const right=el('div');right.style.textAlign='right';
     right.append(el('span','pill '+(u.logado?'ok':'warn'),u.tipoLogin));
     const q=el('small','',u.perguntasHoje+'/100');q.style.cssText='display:block;color:var(--mut);font-size:11px;margin-top:4px';right.append(q);
@@ -140,7 +146,24 @@ function renderUsers(){
 function renderDetail(u){
   const box=$('#u-detail');box.textContent='';
   const h=el('div','row');h.append(el('h2','',u.nome),el('span','pill',u.tipoLogin+' · '+u.perguntasHoje+'/100 hoje'));
+  const sub=el('small','',(u.email||'Sem e-mail (deslogado/anônimo)')+' · IP: '+(u.ip||'não registrado'));
+  sub.style.color='var(--mut)';
+
+  const actions=el('div','row');
   const sumBtn=el('button','btn','Resumir tudo com IA');sumBtn.type='button';
+  const forgetBtn=el('button','btn red','Esquecer usuário');forgetBtn.type='button';
+  actions.append(sumBtn,forgetBtn);
+
+  let authChk=null;
+  if(u.userId){
+    const lbl=el('label','chk');
+    authChk=document.createElement('input');authChk.type='checkbox';
+    lbl.append(authChk,document.createTextNode('Também remover conta de login (Supabase Auth)'));
+    box.append(h,sub,actions,lbl);
+  }else{
+    box.append(h,sub,actions);
+  }
+
   const sumBox=el('div','box hide');
   sumBtn.onclick=async()=>{
     sumBtn.disabled=true;sumBtn.textContent='Resumindo…';
@@ -148,7 +171,29 @@ function renderDetail(u){
     catch(e){sumBox.textContent=e.message;sumBox.classList.remove('hide')}
     finally{sumBtn.disabled=false;sumBtn.textContent='Resumir tudo com IA'}
   };
-  box.append(h,el('small','',u.email||'Sem e-mail (deslogado/anônimo)'),sumBtn,sumBox);
+
+  forgetBtn.onclick=async()=>{
+    const full=Boolean(authChk&&authChk.checked);
+    const msg='Esquecer "'+(u.nome||u.userKey)+'"?\nIsso apaga IP, perguntas, cliques, memórias e conversas'+(full?' E remove a conta de login.':' deste usuário.');
+    if(!confirm(msg))return;
+    forgetBtn.disabled=true;forgetBtn.textContent='Apagando…';
+    try{
+      await post({action:'esquecer_usuario',userKey:u.userKey,userId:u.userId,apagarAuth:full});
+      selKey='';
+      box.innerHTML='<p style="color:var(--ok);font-size:13px">Usuário esquecido e dados removidos.</p>';
+      await loadDash();
+    }catch(e){
+      alert(e.message||'Erro ao esquecer usuário.');
+      forgetBtn.disabled=false;forgetBtn.textContent='Esquecer usuário';
+    }
+  };
+
+  box.append(sumBox);
+
+  if(Array.isArray(u.ips)&&u.ips.length){
+    box.append(el('div','sec-h','IPs registrados ('+u.ips.length+')'));
+    box.append(el('div','box',u.ips.join('\n')));
+  }
 
   box.append(el('div','sec-h','O que a IA já sabe ('+u.memorias.length+')'));
   box.append(el('div','box',u.memorias.length?u.memorias.join('\n• '):'Nada salvo ainda.'));
@@ -196,6 +241,13 @@ $('#login-btn').onclick=async()=>{
 $('#pw').onkeydown=e=>{if(e.key==='Enter')$('#login-btn').click()};
 $('#refresh-btn').onclick=loadDash;
 $('#logout-btn').onclick=async()=>{await post({action:'logout'}).catch(()=>{});location.reload()};
+$('#forget-anon-btn').onclick=async()=>{
+  if(!confirm('Apagar TODOS os registros de visitantes deslogados (IPs, perguntas e cliques sem conta)?'))return;
+  const b=$('#forget-anon-btn');b.disabled=true;b.textContent='Limpando…';
+  try{await post({action:'esquecer_deslogados'});selKey='';$('#u-detail').innerHTML='<p style="color:var(--ok);font-size:13px">Visitantes deslogados removidos.</p>';await loadDash()}
+  catch(e){alert(e.message)}
+  finally{b.disabled=false;b.textContent='Esquecer deslogados'}
+};
 document.querySelectorAll('.top .tab').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('.top .tab').forEach(x=>x.classList.remove('on'));b.classList.add('on');
   ['apis','users','mapa'].forEach(t=>$('#tab-'+t).classList.toggle('hide',t!==b.dataset.t));
