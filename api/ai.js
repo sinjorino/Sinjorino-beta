@@ -16,7 +16,6 @@ const MODELS = {
   openRouterVis: process.env.OPENROUTER_VISION_MODEL || 'google/gemini-3.5-flash-lite',
 };
 
-// Disjuntor (circuit breaker), uso e rate-limit de login em memória
 const BREAKERS = (globalThis.__sinjorinoBreakers = globalThis.__sinjorinoBreakers || {});
 const USAGE_MEM = (globalThis.__sinjorinoUsage = globalThis.__sinjorinoUsage || {});
 const LOGIN_FAILS = (globalThis.__sinjorinoLoginFails = globalThis.__sinjorinoLoginFails || {});
@@ -24,7 +23,6 @@ const LOGIN_FAILS = (globalThis.__sinjorinoLoginFails = globalThis.__sinjorinoLo
 const getBreaker = id => (BREAKERS[id] ||= { state: 'CLOSED', fails: 0, openUntil: 0, lastErr: '' });
 
 function todayKey() {
-  // Data atual no fuso de Brasília (UTC-3)
   return new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
 }
 
