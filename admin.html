@@ -4,19 +4,22 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sinjorino · Admin</title>
+<title>Sinjoro · Admin</title>
 <style>
 :root{--ac:#ffd640;--bg:#08070a;--card:#111014;--line:rgba(255,255,255,.1);--ink:#f6f3ec;--mut:#928b80;--ok:#4ade80;--err:#fb7185;--warn:#fbbf24;color-scheme:dark;font-family:system-ui,-apple-system,sans-serif}
 *{box-sizing:border-box;margin:0}body{background:var(--bg);color:var(--ink);min-height:100vh;padding:18px}
 button,input{font:inherit}
 .wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
-.login{max-width:360px;margin:12vh auto;padding:28px 24px;border-radius:20px;background:var(--card);border:1px solid rgba(255,214,64,.35);display:flex;flex-direction:column;gap:12px}
-.login h1{font-size:22px}.login p{color:var(--mut);font-size:13px}
-.login input{padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:#08070a;color:#fff;outline:0}
+.login{max-width:380px;margin:10vh auto;padding:28px 24px;border-radius:22px;background:var(--card);border:1px solid rgba(255,214,64,.35);display:flex;flex-direction:column;gap:12px;text-align:center}
+.login-logo{width:76px;height:76px;margin:0 auto 2px;filter:drop-shadow(0 0 18px rgba(255,214,64,.28))}
+.login h1{font-size:24px;letter-spacing:-.02em}.login p{color:var(--mut);font-size:13px;line-height:1.5}
+.login input{padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:#08070a;color:#fff;outline:0;text-align:left}
 .btn{padding:10px 16px;border-radius:12px;border:1px solid rgba(255,214,64,.5);background:var(--ac);color:#0c0904;font-weight:700;cursor:pointer}
 .btn.sec{background:rgba(255,255,255,.05);color:#fff;border-color:var(--line);font-weight:500}
 .btn.red{background:rgba(251,113,133,.14);color:var(--err);border-color:rgba(251,113,133,.4)}
+.btn.sm{padding:5px 10px;font-size:12px;border-radius:9px}
 .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px}.brand svg{width:38px;height:38px;flex:none;filter:drop-shadow(0 0 10px rgba(255,214,64,.22))}
 .tabs{display:flex;flex-wrap:wrap;gap:8px}.tab{padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--mut);cursor:pointer;font-size:13px}.tab.on{background:rgba(255,214,64,.16);border-color:var(--ac);color:var(--ac);font-weight:600}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
 .card{padding:16px;border-radius:16px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
@@ -24,6 +27,7 @@ button,input{font:inherit}
 .pill.CLOSED,.pill.ok{color:var(--ok);border-color:rgba(74,222,128,.4);background:rgba(74,222,128,.1)}
 .pill.OPEN,.pill.err{color:var(--err);border-color:rgba(251,113,133,.4);background:rgba(251,113,133,.1)}
 .pill.HALF_OPEN,.pill.warn{color:var(--warn);border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.1)}
+.pill.code{color:var(--ac);border-color:rgba(255,214,64,.4);background:rgba(255,214,64,.12);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:14px}
 .uitem{padding:12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.02);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;width:100%;color:inherit}
 .uitem.on{border-color:var(--ac);background:rgba(255,214,64,.08)}
@@ -34,6 +38,13 @@ canvas#mcv{width:100%;height:340px;border-radius:16px;background:#0a090c;border:
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .chk{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--mut);cursor:pointer}
 .chk input{accent-color:var(--err);width:15px;height:15px}
+.search-in{padding:9px 14px;border-radius:12px;border:1px solid var(--line);background:#0a090c;color:#fff;outline:0;min-width:250px;flex:1;max-width:380px}
+.ip-table-wrap{overflow-x:auto;border-radius:16px;border:1px solid var(--line);background:var(--card)}
+.ip-table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}
+.ip-table th{padding:12px 14px;border-bottom:1px solid var(--line);font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--mut);background:rgba(255,255,255,.02)}
+.ip-table td{padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.05);vertical-align:middle}
+.ip-table tr:last-child td{border-bottom:0}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .hide{display:none!important}
 .err-txt{color:var(--err);font-size:13px;min-height:18px}
 @media(max-width:860px){.split{grid-template-columns:1fr}}
@@ -41,22 +52,55 @@ canvas#mcv{width:100%;height:340px;border-radius:16px;background:#0a090c;border:
 </head>
 <body>
 <div class="login" id="login-view">
-  <h1>Painel Admin · Sinjorino</h1>
-  <p>Acesso restrito. A senha fica somente na Vercel (<code>ADMIN_PASSWORD</code>).</p>
-  <input id="pw" type="password" placeholder="Senha secreta do admin" autocomplete="current-password">
-  <button class="btn" id="login-btn" type="button">Entrar</button>
+  <!-- Logo Sinjoro: círculo + onda Sinjorino + chapéu e óculos de guia anônima -->
+  <svg class="login-logo" viewBox="0 0 64 64" fill="none" aria-label="Logo Sinjoro">
+    <defs><clipPath id="sj-clip-1"><circle cx="32" cy="32" r="26.5"/></clipPath></defs>
+    <circle cx="32" cy="32" r="28" stroke="#ffd640" stroke-width="2.2" fill="rgba(255,214,64,0.06)"/>
+    <g clip-path="url(#sj-clip-1)">
+      <path d="M4 48 q7-5.5 14 0 t14 0 t14 0 t14 0" stroke="#ffd640" stroke-width="1.8" stroke-linecap="round" opacity=".5"/>
+    </g>
+    <!-- Chapéu guia anônima -->
+    <path d="M21 25 L24 13.5 Q32 15.8 40 13.5 L43 25 Z" fill="#ffd640"/>
+    <path d="M22.2 22.2 Q32 23.8 41.8 22.2" stroke="#08070a" stroke-width="2" stroke-linecap="round"/>
+    <path d="M13 26.2 Q32 29.8 51 26.2 Q32 24.2 13 26.2 Z" fill="#ffd640" stroke="#ffd640" stroke-width="1.6" stroke-linejoin="round"/>
+    <!-- Óculos guia anônima -->
+    <circle cx="23" cy="36" r="5.6" fill="#08070a" stroke="#ffd640" stroke-width="2.3"/>
+    <circle cx="41" cy="36" r="5.6" fill="#08070a" stroke="#ffd640" stroke-width="2.3"/>
+    <path d="M28.6 35.5 Q32 33.4 35.4 35.5" stroke="#ffd640" stroke-width="2.2" stroke-linecap="round"/>
+  </svg>
+  <h1>Sinjoro</h1>
+  <p>Painel secreto de administração do Sinjorino. A senha fica somente na Vercel (<code>ADMIN_PASSWORD</code>).</p>
+  <input id="pw" type="password" placeholder="Senha secreta do Sinjoro" autocomplete="current-password">
+  <button class="btn" id="login-btn" type="button">Entrar como Sinjoro</button>
   <div class="err-txt" id="login-err"></div>
 </div>
 
 <div class="wrap hide" id="dash-view">
   <header class="top">
-    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-      <strong style="font-size:17px">Sinjorino Admin</strong>
+    <div class="brand">
+      <svg viewBox="0 0 64 64" fill="none" aria-label="Logo Sinjoro">
+        <defs><clipPath id="sj-clip-2"><circle cx="32" cy="32" r="26.5"/></clipPath></defs>
+        <circle cx="32" cy="32" r="28" stroke="#ffd640" stroke-width="2.4" fill="rgba(255,214,64,0.06)"/>
+        <g clip-path="url(#sj-clip-2)">
+          <path d="M4 48 q7-5.5 14 0 t14 0 t14 0 t14 0" stroke="#ffd640" stroke-width="1.9" stroke-linecap="round" opacity=".5"/>
+        </g>
+        <path d="M21 25 L24 13.5 Q32 15.8 40 13.5 L43 25 Z" fill="#ffd640"/>
+        <path d="M22.2 22.2 Q32 23.8 41.8 22.2" stroke="#08070a" stroke-width="2" stroke-linecap="round"/>
+        <path d="M13 26.2 Q32 29.8 51 26.2 Q32 24.2 13 26.2 Z" fill="#ffd640" stroke="#ffd640" stroke-width="1.6" stroke-linejoin="round"/>
+        <circle cx="23" cy="36" r="5.6" fill="#08070a" stroke="#ffd640" stroke-width="2.3"/>
+        <circle cx="41" cy="36" r="5.6" fill="#08070a" stroke="#ffd640" stroke-width="2.3"/>
+        <path d="M28.6 35.5 Q32 33.4 35.4 35.5" stroke="#ffd640" stroke-width="2.2" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <strong style="font-size:18px;display:block;line-height:1.1">Sinjoro</strong>
+        <small style="color:var(--mut);font-size:11px">Admin · Sinjorino</small>
+      </div>
       <span class="pill" id="dia-lbl"></span>
     </div>
     <div class="tabs">
       <button class="tab on" data-t="apis" type="button">APIs &amp; Disjuntores</button>
       <button class="tab" data-t="users" type="button">Visitantes &amp; Usuários</button>
+      <button class="tab" data-t="ips" type="button">IPs &amp; Acessos</button>
       <button class="tab" data-t="mapa" type="button">Mapa dos Usuários</button>
       <button class="btn sec" id="refresh-btn" type="button">Atualizar</button>
       <button class="btn red" id="logout-btn" type="button">Sair</button>
@@ -75,12 +119,37 @@ canvas#mcv{width:100%;height:340px;border-radius:16px;background:#0a090c;border:
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
         <span class="pill" id="u-count">0 visitantes</span>
-        <button class="btn red" id="forget-anon-btn" type="button" style="padding:6px 12px;font-size:12px">Esquecer deslogados</button>
+        <button class="btn red sm" id="forget-anon-btn" type="button">Esquecer deslogados</button>
       </div>
     </div>
     <div class="split">
       <div class="list" id="u-list"></div>
-      <div class="card" id="u-detail"><p style="color:var(--mut);font-size:13px">Selecione um visitante para ver IP, perguntas, cliques, memória, resumo por IA ou esquecê-lo.</p></div>
+      <div class="card" id="u-detail"><p style="color:var(--mut);font-size:13px">Selecione um visitante para ver código, IP, perguntas, cliques, memória, resumo por IA ou esquecê-lo.</p></div>
+    </div>
+  </section>
+
+  <section id="tab-ips" class="hide" style="display:flex;flex-direction:column;gap:12px">
+    <div class="row">
+      <input class="search-in" id="ip-search" placeholder="Filtrar por Usuário 01, nome, e-mail ou IP…">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <span class="pill code" id="ip-total">0 IPs únicos</span>
+        <span class="pill" id="ip-users-count">0 com IP</span>
+      </div>
+    </div>
+    <div class="ip-table-wrap">
+      <table class="ip-table">
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Usuário</th>
+            <th>IP Principal</th>
+            <th>Outros IPs</th>
+            <th>Último acesso</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="ip-tbody"></tbody>
+      </table>
     </div>
   </section>
 
@@ -101,13 +170,22 @@ async function post(body){
 }
 
 function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
+function codeOf(u,i){return u.codigo||('Usuário '+String(i+1).padStart(2,'0'))}
+function fmtDate(iso){if(!iso)return'—';try{return new Date(iso).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}catch{return iso}}
+
+function openTab(t){
+  document.querySelectorAll('.top .tab').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
+  ['apis','users','ips','mapa'].forEach(k=>$('#tab-'+k).classList.toggle('hide',k!==t));
+  if(t==='mapa'&&DATA)drawMindMap($('#mcv'),DATA.mapa||[]);
+}
 
 async function loadDash(){
   try{
     DATA=await post({action:'dashboard'});
+    (DATA.usuarios||[]).forEach((u,i)=>{if(!u.codigo)u.codigo=codeOf(u,i)});
     $('#login-view').classList.add('hide');$('#dash-view').classList.remove('hide');
     $('#dia-lbl').textContent='Hoje: '+DATA.dia;
-    renderApis();renderUsers();renderMapa();
+    renderApis();renderUsers();renderIps();renderMapa();
   }catch{
     $('#login-view').classList.remove('hide');$('#dash-view').classList.add('hide');
   }
@@ -129,11 +207,14 @@ function renderUsers(){
   const all=DATA.usuarios||[];
   const arr=all.filter(u=>uFilter==='all'?true:uFilter==='anon'?!u.logado||u.tipoLogin==='anon'||u.tipoLogin==='visitante':u.tipoLogin===uFilter);
   $('#u-count').textContent=arr.length+' visitantes';
-  arr.forEach(u=>{
+  arr.forEach((u,i)=>{
     const b=el('button','uitem'+(u.userKey===selKey?' on':''));b.type='button';
-    const left=el('div');left.append(el('strong','',u.nome));
+    const left=el('div');
+    const topLine=el('div');topLine.style.cssText='display:flex;align-items:center;gap:6px;flex-wrap:wrap';
+    topLine.append(el('span','pill code',codeOf(u,i)),el('strong','',u.nome));
     const subTxt=(u.email||u.userKey)+(u.ip?' · IP '+u.ip:'');
-    const sm=el('small','',subTxt);sm.style.cssText='display:block;color:var(--mut);font-size:11px';left.append(sm);
+    const sm=el('small','',subTxt);sm.style.cssText='display:block;color:var(--mut);font-size:11px;margin-top:4px';
+    left.append(topLine,sm);
     const right=el('div');right.style.textAlign='right';
     right.append(el('span','pill '+(u.logado?'ok':'warn'),u.tipoLogin));
     const q=el('small','',u.perguntasHoje+'/100');q.style.cssText='display:block;color:var(--mut);font-size:11px;margin-top:4px';right.append(q);
@@ -143,9 +224,24 @@ function renderUsers(){
   });
 }
 
+async function forgetUser(u,full,onDone){
+  const label=(u.codigo?u.codigo+' · ':'')+u.nome;
+  const msg='Esquecer "'+label+'"?\nIsso apaga IP, perguntas, cliques, memórias e conversas'+(full?' E remove a conta de login.':' deste usuário.');
+  if(!confirm(msg))return false;
+  await post({action:'esquecer_usuario',userKey:u.userKey,userId:u.userId,apagarAuth:full});
+  selKey='';
+  if(onDone)onDone();
+  await loadDash();
+  return true;
+}
+
 function renderDetail(u){
   const box=$('#u-detail');box.textContent='';
-  const h=el('div','row');h.append(el('h2','',u.nome),el('span','pill',u.tipoLogin+' · '+u.perguntasHoje+'/100 hoje'));
+  const h=el('div','row');
+  const titleWrap=el('div');titleWrap.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap';
+  titleWrap.append(el('span','pill code',u.codigo||'Usuário'),el('h2','',u.nome));
+  h.append(titleWrap,el('span','pill',u.tipoLogin+' · '+u.perguntasHoje+'/100 hoje'));
+
   const sub=el('small','',(u.email||'Sem e-mail (deslogado/anônimo)')+' · IP: '+(u.ip||'não registrado'));
   sub.style.color='var(--mut)';
 
@@ -174,14 +270,10 @@ function renderDetail(u){
 
   forgetBtn.onclick=async()=>{
     const full=Boolean(authChk&&authChk.checked);
-    const msg='Esquecer "'+(u.nome||u.userKey)+'"?\nIsso apaga IP, perguntas, cliques, memórias e conversas'+(full?' E remove a conta de login.':' deste usuário.');
-    if(!confirm(msg))return;
     forgetBtn.disabled=true;forgetBtn.textContent='Apagando…';
     try{
-      await post({action:'esquecer_usuario',userKey:u.userKey,userId:u.userId,apagarAuth:full});
-      selKey='';
-      box.innerHTML='<p style="color:var(--ok);font-size:13px">Usuário esquecido e dados removidos.</p>';
-      await loadDash();
+      const ok=await forgetUser(u,full,()=>{box.innerHTML='<p style="color:var(--ok);font-size:13px">Usuário esquecido e dados removidos.</p>'});
+      if(!ok){forgetBtn.disabled=false;forgetBtn.textContent='Esquecer usuário'}
     }catch(e){
       alert(e.message||'Erro ao esquecer usuário.');
       forgetBtn.disabled=false;forgetBtn.textContent='Esquecer usuário';
@@ -192,7 +284,7 @@ function renderDetail(u){
 
   if(Array.isArray(u.ips)&&u.ips.length){
     box.append(el('div','sec-h','IPs registrados ('+u.ips.length+')'));
-    box.append(el('div','box',u.ips.join('\n')));
+    box.append(el('div','box mono',u.ips.join('\n')));
   }
 
   box.append(el('div','sec-h','O que a IA já sabe ('+u.memorias.length+')'));
@@ -205,12 +297,77 @@ function renderDetail(u){
   box.append(el('div','box',u.cliques.length?u.cliques.map(c=>c.alvo+(c.detalhe?' — '+c.detalhe:'')).join('\n'):'Nenhum clique registrado.'));
 }
 
+function renderIps(){
+  const tbody=$('#ip-tbody');tbody.textContent='';
+  const all=DATA.usuarios||[];
+  const q=($('#ip-search')?.value||'').trim().toLowerCase();
+  const uniq=new Set();let withIp=0;
+  all.forEach(u=>{if(u.ip)withIp++;(u.ips||[]).forEach(x=>uniq.add(x))});
+  $('#ip-total').textContent=uniq.size+(uniq.size===1?' IP único':' IPs únicos');
+  $('#ip-users-count').textContent=withIp+' com IP';
+
+  const arr=all.filter(u=>{
+    if(!q)return true;
+    const hay=[u.codigo,u.nome,u.email,u.userKey,u.ip,...(u.ips||[])].filter(Boolean).join(' ').toLowerCase();
+    return hay.includes(q);
+  });
+
+  if(!arr.length){
+    const tr=document.createElement('tr'),td=document.createElement('td');
+    td.colSpan=6;td.style.color='var(--mut)';td.textContent='Nenhum registro encontrado.';
+    tr.append(td);tbody.append(tr);return;
+  }
+
+  arr.forEach((u,i)=>{
+    const tr=document.createElement('tr');
+    const tdCode=document.createElement('td');tdCode.append(el('span','pill code',codeOf(u,i)));
+
+    const tdUser=document.createElement('td');
+    const nm=el('strong','',u.nome);
+    const sub=el('small','',(u.email||u.tipoLogin));sub.style.cssText='display:block;color:var(--mut);font-size:11px';
+    tdUser.append(nm,sub);
+
+    const tdIp=document.createElement('td');
+    if(u.ip){
+      const wrap=el('div');wrap.style.cssText='display:flex;align-items:center;gap:6px;flex-wrap:wrap';
+      const span=el('span','mono',u.ip);
+      const cp=el('button','btn sec sm','Copiar');cp.type='button';
+      cp.onclick=()=>{navigator.clipboard?.writeText(u.ip).then(()=>{cp.textContent='✓';setTimeout(()=>cp.textContent='Copiar',1200)})};
+      wrap.append(span,cp);tdIp.append(wrap);
+    }else{
+      const none=el('span','','Não registrado');none.style.color='var(--mut)';tdIp.append(none);
+    }
+
+    const others=(u.ips||[]).filter(x=>x!==u.ip);
+    const tdOthers=el('td','mono',others.length?others.join(', '):'—');
+    tdOthers.style.cssText='color:var(--mut);font-size:12px';
+
+    const tdLast=el('td','',fmtDate(u.ultimoAcesso));
+    tdLast.style.cssText='color:var(--mut);font-size:12px;white-space:nowrap';
+
+    const tdActs=document.createElement('td');
+    const actBox=el('div');actBox.style.cssText='display:flex;gap:6px;flex-wrap:wrap';
+    const viewBtn=el('button','btn sec sm','Ver');viewBtn.type='button';
+    viewBtn.onclick=()=>{selKey=u.userKey;openTab('users');renderUsers();renderDetail(u)};
+    const delBtn=el('button','btn red sm','Esquecer');delBtn.type='button';
+    delBtn.onclick=async()=>{
+      delBtn.disabled=true;delBtn.textContent='…';
+      try{const ok=await forgetUser(u,false);if(!ok){delBtn.disabled=false;delBtn.textContent='Esquecer'}}
+      catch(e){alert(e.message);delBtn.disabled=false;delBtn.textContent='Esquecer'}
+    };
+    actBox.append(viewBtn,delBtn);tdActs.append(actBox);
+
+    tr.append(tdCode,tdUser,tdIp,tdOthers,tdLast,tdActs);
+    tbody.append(tr);
+  });
+}
+
 function renderMapa(){
   const items=DATA.mapa||[],g=$('#mapa-list');g.textContent='';
   items.forEach(it=>{
     const c=el('div','card'),top=el('div','row');
     top.append(el('span','pill ok',it.categoria||'Geral'));
-    const del=el('button','btn red','Remover');del.type='button';del.style.padding='4px 10px';
+    const del=el('button','btn red sm','Remover');del.type='button';
     del.onclick=async()=>{if(!confirm('Remover este ensinamento?'))return;await post({action:'remover_mapa',id:it.id});loadDash()};
     top.append(del);
     c.append(top,el('strong','',it.pergunta),el('div','',it.resposta),el('small','','por '+(it.autor_nome||'Usuário')));
@@ -241,6 +398,7 @@ $('#login-btn').onclick=async()=>{
 $('#pw').onkeydown=e=>{if(e.key==='Enter')$('#login-btn').click()};
 $('#refresh-btn').onclick=loadDash;
 $('#logout-btn').onclick=async()=>{await post({action:'logout'}).catch(()=>{});location.reload()};
+$('#ip-search').oninput=renderIps;
 $('#forget-anon-btn').onclick=async()=>{
   if(!confirm('Apagar TODOS os registros de visitantes deslogados (IPs, perguntas e cliques sem conta)?'))return;
   const b=$('#forget-anon-btn');b.disabled=true;b.textContent='Limpando…';
@@ -248,11 +406,7 @@ $('#forget-anon-btn').onclick=async()=>{
   catch(e){alert(e.message)}
   finally{b.disabled=false;b.textContent='Esquecer deslogados'}
 };
-document.querySelectorAll('.top .tab').forEach(b=>b.onclick=()=>{
-  document.querySelectorAll('.top .tab').forEach(x=>x.classList.remove('on'));b.classList.add('on');
-  ['apis','users','mapa'].forEach(t=>$('#tab-'+t).classList.toggle('hide',t!==b.dataset.t));
-  if(b.dataset.t==='mapa'&&DATA)drawMindMap($('#mcv'),DATA.mapa||[]);
-});
+document.querySelectorAll('.top .tab').forEach(b=>b.onclick=()=>openTab(b.dataset.t));
 document.querySelectorAll('#ufilters .tab').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('#ufilters .tab').forEach(x=>x.classList.remove('on'));b.classList.add('on');
   uFilter=b.dataset.f;renderUsers();
