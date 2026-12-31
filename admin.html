@@ -45,6 +45,8 @@ canvas#mcv{width:100%;height:340px;border-radius:16px;background:#0a090c;border:
 .ip-table td{padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.05);vertical-align:middle}
 .ip-table tr:last-child td{border-bottom:0}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.modal-bg{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:rgba(4,3,6,.84);backdrop-filter:blur(10px)}
+.modal-card{width:min(420px,100%);padding:22px;border-radius:20px;background:var(--card);border:1px solid rgba(251,113,133,.45);display:flex;flex-direction:column;gap:12px}
 .hide{display:none!important}
 .err-txt{color:var(--err);font-size:13px;min-height:18px}
 @media(max-width:860px){.split{grid-template-columns:1fr}}
@@ -66,8 +68,8 @@ canvas#mcv{width:100%;height:340px;border-radius:16px;background:#0a090c;border:
     <path d="M28.6 35.5 Q32 33.4 35.4 35.5" stroke="#ffd640" stroke-width="2.2" stroke-linecap="round"/>
   </svg>
   <h1>Sinjoro</h1>
-  <p>Painel secreto de administração do Sinjorino. A senha fica somente na Vercel (<code>ADMIN_PASSWORD</code>).</p>
-  <input id="pw" type="password" placeholder="Senha secreta do Sinjoro" autocomplete="current-password">
+  <p>Painel secreto de administração do Sinjorino. A senha é solicitada em todo acesso.</p>
+  <input id="pw" type="password" placeholder="Senha secreta do Sinjoro" autocomplete="off">
   <button class="btn" id="login-btn" type="button">Entrar como Sinjoro</button>
   <div class="err-txt" id="login-err"></div>
 </div>
@@ -100,6 +102,7 @@ canvas#mcv{width:100%;height:340px;border-radius:16px;background:#0a090c;border:
       <button class="tab" data-t="ips" type="button">IPs &amp; Acessos</button>
       <button class="tab" data-t="mapa" type="button">Mapa dos Usuários</button>
       <button class="btn sec" id="refresh-btn" type="button">Atualizar</button>
+      <button class="btn red" id="wipe-all-btn" type="button">Apagar todos os dados</button>
       <button class="btn red" id="logout-btn" type="button">Sair</button>
     </div>
   </header>
@@ -115,13 +118,13 @@ canvas#mcv{width:100%;height:340px;border-radius:16px;background:#0a090c;border:
         <button class="tab" data-f="anon" type="button">Deslogados / Anônimos</button>
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-        <span class="pill" id="u-count">0 visitantes</span>
+        <span class="pill" id="u-count">0 usuários</span>
         <button class="btn red sm" id="forget-anon-btn" type="button">Esquecer deslogados</button>
       </div>
     </div>
     <div class="split">
       <div class="list" id="u-list"></div>
-      <div class="card" id="u-detail"><p style="color:var(--mut);font-size:13px">Selecione um visitante para ver código, IP, perguntas, cliques, memória, resumo por IA ou esquecê-lo.</p></div>
+      <div class="card" id="u-detail"><p style="color:var(--mut);font-size:13px">Selecione um usuário para ver código, IP, perguntas, cliques, memória, resumo por IA ou esquecê-lo.</p></div>
     </div>
   </section>
 
@@ -156,11 +159,27 @@ canvas#mcv{width:100%;height:340px;border-radius:16px;background:#0a090c;border:
   </section>
 </div>
 
+<div class="modal-bg hide" id="wipe-modal">
+  <div class="modal-card">
+    <h2 style="color:var(--err);font-size:20px">Apagar TODOS os dados</h2>
+    <p style="color:var(--mut);font-size:13px;line-height:1.5">Isso apaga permanentemente todos os registros de <strong>IPs, eventos, perguntas, cliques, memórias, conversas e uso diário</strong>.</p>
+    <label class="chk"><input type="checkbox" id="wipe-mapa">Também apagar o Mapa dos Usuários</label>
+    <label class="chk"><input type="checkbox" id="wipe-auth">Também remover todas as contas do Supabase Auth</label>
+    <div class="row" style="justify-content:flex-end;margin-top:6px">
+      <button class="btn sec" id="wipe-cancel" type="button">Cancelar</button>
+      <button class="btn red" id="wipe-confirm" type="button">Apagar tudo agora</button>
+    </div>
+  </div>
+</div>
+
 <script>
 const $=s=>document.querySelector(s);
-let DATA=null,uFilter='all',selKey='';
+let DATA=null,uFilter='all',selKey='',ADMIN_TOKEN='';
+
 async function post(body){
-  const r=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify(body)});
+  const headers={'Content-Type':'application/json'};
+  if(ADMIN_TOKEN)headers['X-Admin-Token']=ADMIN_TOKEN;
+  const r=await fetch('/api/admin',{method:'POST',headers,body:JSON.stringify(body)});
   const d=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error(d.error||('Erro '+r.status));
   return d;
@@ -177,14 +196,20 @@ function openTab(t){
 }
 
 async function loadDash(){
+  if(!ADMIN_TOKEN){
+    $('#login-view').classList.remove('hide');$('#dash-view').classList.add('hide');
+    return;
+  }
   try{
     DATA=await post({action:'dashboard'});
     (DATA.usuarios||[]).forEach((u,i)=>{if(!u.codigo)u.codigo=codeOf(u,i)});
     $('#login-view').classList.add('hide');$('#dash-view').classList.remove('hide');
     $('#dia-lbl').textContent='Hoje: '+DATA.dia;
     renderApis();renderUsers();renderIps();renderMapa();
-  }catch{
+  }catch(e){
+    ADMIN_TOKEN='';
     $('#login-view').classList.remove('hide');$('#dash-view').classList.add('hide');
+    $('#login-err').textContent=e.message||'Sessão expirada.';
   }
 }
 
@@ -203,7 +228,7 @@ function renderUsers(){
   const list=$('#u-list');list.textContent='';
   const all=DATA.usuarios||[];
   const arr=all.filter(u=>uFilter==='all'?true:uFilter==='anon'?!u.logado||u.tipoLogin==='anon'||u.tipoLogin==='visitante':u.tipoLogin===uFilter);
-  $('#u-count').textContent=arr.length+' visitantes';
+  $('#u-count').textContent=arr.length+' usuários';
   arr.forEach((u,i)=>{
     const b=el('button','uitem'+(u.userKey===selKey?' on':''));b.type='button';
     const left=el('div');
@@ -239,7 +264,7 @@ function renderDetail(u){
   titleWrap.append(el('span','pill code',u.codigo||'Usuário'),el('h2','',u.nome));
   h.append(titleWrap,el('span','pill',u.tipoLogin+' · '+u.perguntasHoje+'/100 hoje'));
 
-  const sub=el('small','',(u.email||'Sem e-mail (deslogado/anônimo)')+' · IP: '+(u.ip||'não registrado'));
+  const sub=el('small','',(u.email||'Sem e-mail')+' · IP: '+(u.ip||'não registrado'));
   sub.style.color='var(--mut)';
 
   const actions=el('div','row');
@@ -389,12 +414,16 @@ function drawMindMap(cv,items){
 
 $('#login-btn').onclick=async()=>{
   $('#login-err').textContent='';
-  try{await post({action:'login',password:$('#pw').value});$('#pw').value='';loadDash()}
-  catch(e){$('#login-err').textContent=e.message}
+  try{
+    const r=await post({action:'login',password:$('#pw').value});
+    ADMIN_TOKEN=r.token||'';
+    $('#pw').value='';
+    loadDash();
+  }catch(e){$('#login-err').textContent=e.message}
 };
 $('#pw').onkeydown=e=>{if(e.key==='Enter')$('#login-btn').click()};
 $('#refresh-btn').onclick=loadDash;
-$('#logout-btn').onclick=async()=>{await post({action:'logout'}).catch(()=>{});location.reload()};
+$('#logout-btn').onclick=()=>{ADMIN_TOKEN='';location.reload()};
 $('#ip-search').oninput=renderIps;
 $('#forget-anon-btn').onclick=async()=>{
   if(!confirm('Apagar TODOS os registros de visitantes deslogados (IPs, perguntas e cliques sem conta)?'))return;
@@ -403,12 +432,26 @@ $('#forget-anon-btn').onclick=async()=>{
   catch(e){alert(e.message)}
   finally{b.disabled=false;b.textContent='Esquecer deslogados'}
 };
+$('#wipe-all-btn').onclick=()=>$('#wipe-modal').classList.remove('hide');
+$('#wipe-cancel').onclick=()=>$('#wipe-modal').classList.add('hide');
+$('#wipe-confirm').onclick=async()=>{
+  const apagarMapa=$('#wipe-mapa').checked,apagarAuth=$('#wipe-auth').checked;
+  if(!confirm('ATENÇÃO: Confirmar exclusão TOTAL de todos os dados agora?'))return;
+  const b=$('#wipe-confirm');b.disabled=true;b.textContent='Apagando tudo…';
+  try{
+    await post({action:'apagar_tudo',apagarMapa,apagarAuth});
+    $('#wipe-modal').classList.add('hide');
+    selKey='';
+    $('#u-detail').innerHTML='<p style="color:var(--ok);font-size:13px">Todos os dados foram apagados.</p>';
+    await loadDash();
+  }catch(e){alert(e.message)}
+  finally{b.disabled=false;b.textContent='Apagar tudo agora'}
+};
 document.querySelectorAll('.top .tab').forEach(b=>b.onclick=()=>openTab(b.dataset.t));
 document.querySelectorAll('#ufilters .tab').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('#ufilters .tab').forEach(x=>x.classList.remove('on'));b.classList.add('on');
   uFilter=b.dataset.f;renderUsers();
 });
-loadDash();
 </script>
 </body>
 </html>
