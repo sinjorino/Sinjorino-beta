@@ -1,3 +1,4 @@
+const net = require('net');
 const {
   MODELS, ADM_COOKIE, SUPABASE_URL, SUPABASE_SERVICE_KEY, USAGE_MEM, todayKey,
   setSecurityCors, getClientIp, safeCompare, redactSecrets,
@@ -21,6 +22,111 @@ const API_LIMITS = {
   'hf:flux': 'Free tier HF',
 };
 
+function isPrivateIp(ip) {
+  if (ip === '::1' || ip === '0:0:0:0:0:0:0:1') return true;
+  if (/^(fc|fd|fe80)/i.test(ip)) return true;
+  const m = ip.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if (!m) return false;
+  const a = Number(m[1]), b = Number(m[2]);
+  return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+}
+
+async function lookupIpGeo(ip) {
+  const safeIp = encodeURIComponent(ip);
+
+  // 1. ipwho.is
+  try {
+    const r = await fetch(`https://ipwho.is/${safeIp}`, { signal: AbortSignal.timeout(4000) });
+    if (r.ok) {
+      const d = await r.json();
+      if (d && d.success !== false && d.country) {
+        const flags = [];
+        if (d.security?.vpn) flags.push('VPN');
+        if (d.security?.proxy) flags.push('Proxy');
+        if (d.security?.tor) flags.push('Tor');
+        if (d.security?.hosting) flags.push('Datacenter/Hosting');
+        if (d.security?.mobile) flags.push('Rede Móvel');
+        return {
+          ip: d.ip || ip,
+          tipo: d.type || (net.isIPv6(ip) ? 'IPv6' : 'IPv4'),
+          pais: d.country,
+          codigoPais: d.country_code || '',
+          estado: d.region || '',
+          cidade: d.city || '',
+          cep: d.postal || '',
+          lat: Number.isFinite(Number(d.latitude)) ? Number(d.latitude) : null,
+          lon: Number.isFinite(Number(d.longitude)) ? Number(d.longitude) : null,
+          isp: d.connection?.isp || '',
+          org: d.connection?.org || '',
+          asn: d.connection?.asn ? `AS${d.connection.asn}` : '',
+          fuso: d.timezone?.id || '',
+          flags,
+          fonte: 'ipwho.is',
+        };
+      }
+    }
+  } catch {}
+
+  // 2. geojs.io
+  try {
+    const r = await fetch(`https://get.geojs.io/v1/ip/geo/${safeIp}.json`, { signal: AbortSignal.timeout(4000) });
+    if (r.ok) {
+      const d = await r.json();
+      if (d && d.country) {
+        return {
+          ip: d.ip || ip,
+          tipo: net.isIPv6(ip) ? 'IPv6' : 'IPv4',
+          pais: d.country,
+          codigoPais: d.country_code || '',
+          estado: d.region || '',
+          cidade: d.city || '',
+          cep: '',
+          lat: Number.isFinite(Number(d.latitude)) ? Number(d.latitude) : null,
+          lon: Number.isFinite(Number(d.longitude)) ? Number(d.longitude) : null,
+          isp: d.organization_name || '',
+          org: d.organization_name || '',
+          asn: d.asn ? `AS${d.asn}` : '',
+          fuso: d.timezone || '',
+          flags: [],
+          fonte: 'geojs.io',
+        };
+      }
+    }
+  } catch {}
+
+  // 3. ipapi.co
+  try {
+    const r = await fetch(`https://ipapi.co/${safeIp}/json/`, {
+      headers: { 'User-Agent': 'SinjoroAdmin/3.0' },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (r.ok) {
+      const d = await r.json();
+      if (d && !d.error && d.country_name) {
+        return {
+          ip: d.ip || ip,
+          tipo: d.version || (net.isIPv6(ip) ? 'IPv6' : 'IPv4'),
+          pais: d.country_name,
+          codigoPais: d.country_code || '',
+          estado: d.region || '',
+          cidade: d.city || '',
+          cep: d.postal || '',
+          lat: Number.isFinite(Number(d.latitude)) ? Number(d.latitude) : null,
+          lon: Number.isFinite(Number(d.longitude)) ? Number(d.longitude) : null,
+          isp: d.org || '',
+          org: d.org || '',
+          asn: d.asn || '',
+          fuso: d.timezone || '',
+          flags: [],
+          fonte: 'ipapi.co',
+        };
+      }
+    }
+  } catch {}
+
+  throw new Error('Não foi possível localizar este IP no momento.');
+}
+
 async function fetchAuthUsers() {
   if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) return [];
   try {
@@ -43,7 +149,6 @@ module.exports = async function handler(req, res) {
     const body = parseBody(req);
     const ip = getClientIp(req);
 
-    // LOGIN (retorna token para ficar só na memória da aba — sempre pede senha ao reabrir)
     if (body.action === 'login') {
       const lim = checkLoginLimit(ip);
       if (!lim.ok) return res.status(429).json({ error: `Muitas tentativas. Aguarde ${lim.waitSec}s.` });
@@ -64,6 +169,19 @@ module.exports = async function handler(req, res) {
     }
 
     if (!verifyAdmin(req)) return res.status(401).json({ error: 'Acesso negado.' });
+
+    // RASTREADOR DE IP
+    if (body.action === 'rastrear_ip') {
+      const targetIp = String(body.ip || '').trim() || ip;
+      if (!net.isIP(targetIp)) {
+        return res.status(400).json({ error: 'Endereço IP inválido.' });
+      }
+      if (isPrivateIp(targetIp)) {
+        return res.status(400).json({ error: `O IP ${targetIp} é local/privado e não possui localização pública.` });
+      }
+      const geo = await lookupIpGeo(targetIp);
+      return res.status(200).json(geo);
+    }
 
     if (body.action === 'dashboard') {
       const day = todayKey();
@@ -214,7 +332,6 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({ ok: true });
     }
 
-    // APAGAR TODOS OS DADOS DO SISTEMA
     if (body.action === 'apagar_tudo') {
       const apagarMapa = Boolean(body.apagarMapa);
       const apagarAuth = Boolean(body.apagarAuth);
