@@ -45,7 +45,7 @@ module.exports = async function handler(req, res) {
     const isHttps = req.headers?.['x-forwarded-proto'] === 'https' || process.env.VERCEL === '1';
     const secFlag = isHttps ? ' Secure;' : '';
 
-    // LOGIN SECRETO (senha SOMENTE na variável ADMIN_PASSWORD da Vercel)
+    // LOGIN SECRETO DO SINJORO
     if (body.action === 'login') {
       const lim = checkLoginLimit(ip);
       if (!lim.ok) return res.status(429).json({ error: `Muitas tentativas. Aguarde ${lim.waitSec}s.` });
@@ -65,7 +65,6 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({ ok: true });
     }
 
-    // TODAS as rotas abaixo exigem sessão admin válida
     if (!verifyAdmin(req)) return res.status(401).json({ error: 'Acesso negado.' });
 
     if (body.action === 'dashboard') {
@@ -97,6 +96,8 @@ module.exports = async function handler(req, res) {
           userId: u.id,
           nome: u.user_metadata?.usuario || u.user_metadata?.full_name || u.email?.split('@')[0] || (u.is_anonymous ? 'Visitante anônimo' : 'Usuário'),
           email: u.email || null,
+          ip: null,
+          ips: [],
           tipoLogin: prov,
           logado: !u.is_anonymous,
           ultimoAcesso: u.last_sign_in_at || u.created_at,
@@ -114,6 +115,8 @@ module.exports = async function handler(req, res) {
             userId: ev.user_id || null,
             nome: ev.email ? ev.email.split('@')[0] : 'Visitante deslogado',
             email: ev.email || null,
+            ip: null,
+            ips: [],
             tipoLogin: ev.provedor_login || 'visitante',
             logado: Boolean(ev.user_id),
             ultimoAcesso: ev.criado_em,
@@ -125,6 +128,10 @@ module.exports = async function handler(req, res) {
         }
         const entry = usersMap.get(ev.user_key);
         if (ev.criado_em > (entry.ultimoAcesso || '')) entry.ultimoAcesso = ev.criado_em;
+        if (ev.ip) {
+          if (!entry.ip) entry.ip = ev.ip;
+          if (!entry.ips.includes(ev.ip) && entry.ips.length < 10) entry.ips.push(ev.ip);
+        }
         if (ev.tipo === 'pergunta' && entry.perguntas.length < 25) entry.perguntas.push({ texto: ev.detalhe, em: ev.criado_em, via: ev.alvo });
         else if (ev.tipo === 'clique' && entry.cliques.length < 25) entry.cliques.push({ alvo: ev.alvo, detalhe: ev.detalhe, em: ev.criado_em });
       }
@@ -147,18 +154,74 @@ module.exports = async function handler(req, res) {
         cooldownSec: breakers[id]?.cooldownSec || 0,
       }));
 
+      const usuarios = [...usersMap.values()]
+        .sort((a, b) => String(b.ultimoAcesso || '').localeCompare(String(a.ultimoAcesso || '')))
+        .map((u, idx) => ({
+          ...u,
+          codigo: 'Usuário ' + String(idx + 1).padStart(2, '0'),
+        }));
+
       return res.status(200).json({
         dia: day,
         apis,
-        usuarios: [...usersMap.values()].sort((a, b) => String(b.ultimoAcesso || '').localeCompare(String(a.ultimoAcesso || ''))),
+        usuarios,
         mapa: Array.isArray(mapa) ? mapa : [],
       });
     }
 
-    // IA RESUME TUDO SOBRE UM USUÁRIO PARA O ADMIN
+    // ESQUECER UM USUÁRIO
+    if (body.action === 'esquecer_usuario') {
+      const userKey = String(body.userKey || '').trim();
+      const userId = String(body.userId || '').trim();
+      const apagarAuth = Boolean(body.apagarAuth);
+      if (!userKey && !userId) return res.status(400).json({ error: 'Usuário não informado.' });
+
+      const tasks = [];
+      if (userKey) {
+        tasks.push(sbServiceFetch(`eventos_usuario?user_key=eq.${encodeURIComponent(userKey)}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }).catch(() => null));
+        tasks.push(sbServiceFetch(`uso_diario?chave=eq.${encodeURIComponent(userKey)}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }).catch(() => null));
+      }
+
+      if (userId) {
+        tasks.push(sbServiceFetch(`eventos_usuario?user_id=eq.${encodeURIComponent(userId)}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }).catch(() => null));
+        tasks.push(sbServiceFetch(`memorias?user_id=eq.${encodeURIComponent(userId)}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }).catch(() => null));
+
+        const convs = await sbServiceFetch(`conversas?user_id=eq.${encodeURIComponent(userId)}&select=id`).catch(() => []);
+        if (Array.isArray(convs) && convs.length) {
+          const ids = convs.map(c => c.id).filter(Boolean).join(',');
+          if (ids) {
+            await sbServiceFetch(`mensagens?conversa_id=in.(${ids})`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }).catch(() => null);
+          }
+        }
+        tasks.push(sbServiceFetch(`conversas?user_id=eq.${encodeURIComponent(userId)}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }).catch(() => null));
+      }
+
+      await Promise.all(tasks);
+
+      if (apagarAuth && userId && SUPABASE_URL && SUPABASE_SERVICE_KEY) {
+        await fetch(`${SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(userId)}`, {
+          method: 'DELETE',
+          headers: { apikey: SUPABASE_SERVICE_KEY, Authorization: `Bearer ${SUPABASE_SERVICE_KEY}` },
+          signal: AbortSignal.timeout(4500),
+        }).catch(() => null);
+      }
+
+      return res.status(200).json({ ok: true });
+    }
+
+    // ESQUECER TODOS OS VISITANTES DESLOGADOS
+    if (body.action === 'esquecer_deslogados') {
+      await Promise.all([
+        sbServiceFetch('eventos_usuario?user_id=is.null', { method: 'DELETE', headers: { Prefer: 'return=minimal' } }).catch(() => null),
+        sbServiceFetch('uso_diario?chave=not.like.u:*', { method: 'DELETE', headers: { Prefer: 'return=minimal' } }).catch(() => null),
+      ]);
+      return res.status(200).json({ ok: true });
+    }
+
+    // IA RESUME TUDO SOBRE UM USUÁRIO PARA O SINJORO
     if (body.action === 'resumir_usuario') {
       const info = redactSecrets(JSON.stringify(body.dados || {}).slice(0, 3500));
-      const sys = 'Você é o analista interno do Sinjorino. Resuma em português em 4 a 6 tópicos curtos: perfil do visitante, principais perguntas, onde clicou, o que a IA já sabe dele e 1 sugestão para melhorar o app.';
+      const sys = 'Você é o analista interno do Sinjoro (admin do Sinjorino). Resuma em português em 4 a 6 tópicos curtos: perfil do visitante, principais perguntas, onde clicou, o que a IA já sabe dele e 1 sugestão para melhorar o app.';
       try {
         const r = await runFailover([
           { id: 'groq:20b', run: () => callGroq(MODELS.groqFast, sys, [{ role: 'user', content: info }], 380, 6000) },
@@ -179,6 +242,6 @@ module.exports = async function handler(req, res) {
     return res.status(400).json({ error: 'Ação inválida.' });
   } catch (err) {
     console.error('[api/admin]', err);
-    return res.status(500).json({ error: err?.message || 'Erro interno no painel admin.' });
+    return res.status(500).json({ error: err?.message || 'Erro interno no painel Sinjoro.' });
   }
 };
