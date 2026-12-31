@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sinjorino · Mapa dos Usuários</title>
+<script>fetch('/api/config').then(r=>r.json()).then(c=>{if(c.manutencao)location.replace('/manutencao.html')}).catch(()=>{})</script>
 <style>
 :root{--ac:#ffd640;--bg:#08070a;--card:#111014;--line:rgba(255,255,255,.1);--ink:#f6f3ec;--mut:#928b80;color-scheme:dark;font-family:system-ui,-apple-system,sans-serif}
 *{box-sizing:border-box;margin:0}body{background:var(--bg);color:var(--ink);padding:20px 16px 56px}
