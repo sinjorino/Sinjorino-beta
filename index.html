@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>Sinjorino — Inteligência que conversa</title>
+<script>fetch('/api/config').then(r=>r.json()).then(c=>{if(c.manutencao)location.replace('/manutencao.html')}).catch(()=>{})</script>
 <meta name="description" content="Sinjorino 3.0 — assistente de IA em português com memória compartilhada, busca atualizada, leitura de fotos, Mapa dos Usuários e modo de voz Bussy.">
 <link rel="canonical" href="https://sinjorino.vercel.app/">
 <meta property="og:type" content="website">
@@ -130,7 +131,14 @@ body.land-on #landing{display:flex}body:not(.land-on) #landing{display:none!impo
 .gbtn:hover{background:rgba(255,255,255,.09);border-color:rgba(var(--ac),.55)}
 .auth-in{width:100%;min-height:48px;padding:12px 14px;border-radius:14px;border:1px solid var(--line-2);background:rgba(12,11,15,.92);color:#fff;font:400 14.5px var(--sans);outline:0;text-align:left}
 .auth-in:focus{border-color:rgba(var(--ac),.65)}
-.auth-in.otp{text-align:center;font:600 22px var(--mono);letter-spacing:.35em}
+.auth-in.otp{text-align:center;font:600 22px var(--mono);letter-spacing:.3em}
+.ch-box{width:100%;display:none;flex-direction:column;gap:8px;text-align:left;padding:11px 12px;border-radius:14px;background:rgba(12,11,15,.88);border:1px solid var(--line)}
+.ch-box.on{display:flex}
+.ch-lbl{font:600 10.5px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+.ch-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ch-btn{min-height:42px;padding:0 10px;border-radius:11px;border:1px solid var(--line-2);background:rgba(255,255,255,.04);color:var(--ink-2);font:600 13px var(--sans);display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer}
+.ch-btn.on{background:rgba(var(--ac),.16);border-color:rgb(var(--ac));color:rgb(var(--ac))}
+.ch-btn.wa.on{background:rgba(37,211,102,.15);border-color:#25D366;color:#4ade80}
 .auth-create-link{margin-top:8px;background:none;border:0;color:rgb(var(--ac));font:600 14px var(--sans);cursor:pointer;text-decoration:underline;text-underline-offset:4px;padding:8px 12px}
 .auth-back-link{background:none;border:0;color:var(--mut);font:500 13px var(--sans);cursor:pointer;padding:6px 10px}
 .aerr{max-height:0;overflow:hidden;font:500 13px var(--sans);color:#ff9ea8;text-align:center;opacity:0;transition:.3s}.aerr.on{max-height:80px;opacity:1;margin:2px 0}
@@ -282,7 +290,6 @@ body:not(.land-on) .app{display:flex}.app.go{opacity:1;pointer-events:auto}.app.
 </head>
 <body class="land-on">
 <script>
-// Se já existe sessão salva no navegador, evita piscar a landing page enquanto valida o login
 try{if(Object.keys(localStorage).some(k=>k.startsWith('sb-')&&k.endsWith('-auth-token'))){document.documentElement.classList.remove('land-on');document.body.classList.remove('land-on')}}catch(e){}
 </script>
 <div class="map" id="map"><canvas id="net"></canvas></div>
@@ -345,7 +352,7 @@ try{if(Object.keys(localStorage).some(k=>k.startsWith('sb-')&&k.endsWith('-auth-
   <section class="lsec" id="land-precos">
     <div class="lsec-head"><span class="lsec-kicker">Planos</span><h2 class="lsec-title">Comece de graça.</h2><p class="lsec-sub">100 perguntas/dia no grátis · Em breve Beta e Modo Pro com mais tokens e sem limites.</p></div>
     <div class="lprices">
-      <div class="lprice"><div><div class="lptag">Aberto</div><div class="lpval"><b>Grátis</b><span>100 perguntas/dia</span></div></div><ul class="lplist"><li>Failover de IAs com memória compartilhada</li><li>Leitura de fotos e busca atualizada</li><li>Modo de voz <b>Bussy</b> e Mapa dos Usuários</li><li>Verificação segura por código ou Google</li></ul><button class="lpbtn dark" id="land-price-free" type="button">Acessar</button></div>
+      <div class="lprice"><div><div class="lptag">Aberto</div><div class="lpval"><b>Grátis</b><span>100 perguntas/dia</span></div></div><ul class="lplist"><li>Failover de IAs com memória compartilhada</li><li>Leitura de fotos e busca atualizada</li><li>Modo de voz <b>Bussy</b> e Mapa dos Usuários</li><li>Verificação segura por código, WhatsApp ou Google</li></ul><button class="lpbtn dark" id="land-price-free" type="button">Acessar</button></div>
       <div class="lprice feat"><span class="lbadge">Em breve</span><div><div class="lptag">Beta &amp; Modo Pro</div><div class="lpval"><b>Em breve</b><span>inscrições abertas</span></div></div><ul class="lplist"><li><b>Sem limites diários</b> e muito mais tokens</li><li><b>Bussy completo</b> com voz neural prioritária</li><li>Geração de imagens em alta definição</li><li>Acesso antecipado à Beta</li></ul><button class="lpbtn light" id="land-waitlist" type="button">Se inscrever no Modo Pro</button></div>
     </div>
   </section>
@@ -389,7 +396,7 @@ try{if(Object.keys(localStorage).some(k=>k.startsWith('sb-')&&k.endsWith('-auth-
     <div class="cfg-pane" id="pane-conta"><h3>Sobre a conta</h3><p class="cdesc">Gerencie sua conta, privacidade e sessão.</p><div class="cfg-box" id="cfg-acct-box"></div></div>
     <div class="cfg-pane" id="pane-pers"><h3>Personalização</h3><p class="cdesc">Tom da IA, voz, tema e localização opcional.</p><div class="cfg-lbl">Tom da IA</div><div class="tchips" id="ctone"></div><input class="cnote" id="cnote" maxlength="260" placeholder="Instrução extra opcional"><div class="cfg-lbl">Personalização por localização</div><div class="cfg-box"><div class="cfg-row"><div><b>Localização nas respostas</b><small id="geo-cfg-status">Usada para personalizar respostas (clima, fuso e dicas locais) e ajudar você melhor.</small></div><button class="cfg-btn" id="geo-cfg-btn" type="button">Permitir</button></div></div><div class="cfg-lbl">Voz</div><div class="vchips" id="cvoz"></div><div class="cfg-lbl">Tema de cores</div><div class="sw" id="csw"></div><div class="swn" id="swn"></div></div>
     <div class="cfg-pane on" id="pane-quem"><h3>Quem somos</h3><p class="cdesc">Sobre a criação do Sinjorino.</p><div class="cfg-box"><div class="cfg-row"><div><b>Sinjorino</b><small>Assistente de IA leve, limpo e amigável para o dia a dia.</small></div></div><div class="cfg-row"><div><b>Autoria</b><small>Idealizado e desenvolvido por Egüart.</small></div></div><div class="cfg-row"><div><b>Documentos legais</b><small><a href="/legal.html#privacidade" style="color:rgb(var(--ac))">Privacidade</a> · <a href="/legal.html#termos" style="color:rgb(var(--ac))">Termos</a> · <a href="/legal.html#cookies" style="color:rgb(var(--ac))">Cookies</a></small></div></div></div></div>
-    <div class="cfg-pane" id="pane-versao"><h3>Versão</h3><p class="cdesc">Detalhes desta edição do Sinjorino.</p><div class="cfg-box"><div class="cfg-row"><div><b>Sinjorino Web 3.0</b><small>Versão 3.0 · reconstrução do site, Bussy, Visão e Mapa dos Usuários</small></div><span style="font:600 10.5px var(--mono);color:rgb(var(--ac))">V3.0</span></div><div class="cfg-row"><div><b>Limite gratuito</b><small>100 perguntas/dia · Em breve Beta e Modo Pro com mais tokens e sem limites.</small></div></div><div class="cfg-row"><div><b>Segurança</b><small>Login com código de verificação ou Google, consentimento salvo e disjuntor.</small></div></div></div></div>
+    <div class="cfg-pane" id="pane-versao"><h3>Versão</h3><p class="cdesc">Detalhes desta edição do Sinjorino.</p><div class="cfg-box"><div class="cfg-row"><div><b>Sinjorino Web 3.0</b><small>Versão 3.0 · reconstrução do site, Bussy, Visão e Mapa dos Usuários</small></div><span style="font:600 10.5px var(--mono);color:rgb(var(--ac))">V3.0</span></div><div class="cfg-row"><div><b>Limite gratuito</b><small>100 perguntas/dia · Em breve Beta e Modo Pro com mais tokens e sem limites.</small></div></div><div class="cfg-row"><div><b>Segurança</b><small>Login com código de verificação (WhatsApp/SMS/E-mail) ou Google.</small></div></div></div></div>
     <div class="cfg-pane" id="pane-beta"><h3>Beta Experimental</h3><p class="cdesc">Recursos do Modo Pro em testes.</p><div class="cfg-box"><div class="cfg-row"><div><b>Geração de Imagens (/imagem)</b><small>Botão <code>+</code> → Criar imagem.</small></div><button class="sw-tog" id="tog-img" type="button" aria-label="Ativar imagens"></button></div><div class="cfg-row"><div><b>Leitura de Fotos (Tirar foto)</b><small>Botão <code>+</code> → Tirar foto para análise com <code>/api/visao</code>.</small></div><button class="sw-tog" id="tog-visao" type="button" aria-label="Ativar leitura de fotos"></button></div></div></div>
   </div>
 </div></div>
@@ -425,17 +432,32 @@ try{if(Object.keys(localStorage).some(k=>k.startsWith('sb-')&&k.endsWith('-auth-
       <button class="auth-create-link" id="btn-create-open" type="button">Criar conta</button>
     </div>
 
-    <!-- ETAPA 2: TELEFONE OU E-MAIL (EXIGE VERIFICAÇÃO POR CÓDIGO) -->
+    <!-- ETAPA 2: TELEFONE (WHATSAPP OU SMS) OU E-MAIL -->
     <div class="auth-stack" id="auth-step-contact" style="display:none">
       <input class="auth-in" id="au" placeholder="Seu nome de usuário" maxlength="24" style="display:none">
       <input class="auth-in" id="acontact" placeholder="E-mail ou telefone (ex.: 11999999999)" autocomplete="email">
+
+      <div class="ch-box" id="phone-channel-box">
+        <span class="ch-lbl">Como deseja receber o código?</span>
+        <div class="ch-row">
+          <button class="ch-btn wa on" id="ch-wa" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.77 14.07c-.24.68-1.41 1.31-1.95 1.39-.51.08-1.16.11-1.87-.12-.43-.14-.99-.33-1.71-.64-3-1.3-4.96-4.33-5.11-4.53-.15-.2-1.22-1.62-1.22-3.09 0-1.47.77-2.19 1.04-2.49.27-.3.59-.38.79-.38.2 0 .4 0 .57.01.18.01.43-.07.67.51.24.59.84 2.04.91 2.19.07.15.12.33.02.53-.1.2-.15.33-.3.5-.15.18-.32.4-.45.54-.15.15-.31.32-.13.62.18.3.79 1.31 1.7 2.12 1.17 1.04 2.15 1.36 2.45 1.51.3.15.48.13.66-.08.18-.2.75-.88.95-1.18.2-.3.4-.25.67-.15.27.1 1.75.83 2.05.98.3.15.5.22.57.35.08.12.08.73-.16 1.41z"/></svg>
+            <span>WhatsApp</span>
+          </button>
+          <button class="ch-btn" id="ch-sms" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span>SMS</span>
+          </button>
+        </div>
+      </div>
+
       <button class="auth-btn-main" id="btn-send-code" type="button"><span>Enviar código de verificação</span><i class="spin"></i></button>
       <button class="auth-back-link" id="btn-back-choose" type="button">← Voltar</button>
     </div>
 
-    <!-- ETAPA 3: DIGITAR CÓDIGO DE VERIFICAÇÃO (OTP) -->
+    <!-- ETAPA 3: DIGITAR CÓDIGO DE VERIFICAÇÃO (OTP 6 OU 8 DÍGITOS) -->
     <div class="auth-stack" id="auth-step-code" style="display:none">
-      <input class="auth-in otp" id="acode" type="text" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code">
+      <input class="auth-in otp" id="acode" type="text" inputmode="numeric" maxlength="8" placeholder="000000" autocomplete="one-time-code">
       <button class="auth-btn-main" id="btn-verify-code" type="button"><span>Verificar código</span><i class="spin"></i></button>
       <button class="auth-back-link" id="btn-resend-code" type="button">Reenviar código</button>
       <button class="auth-back-link" id="btn-change-contact" type="button">← Trocar telefone ou e-mail</button>
@@ -756,8 +778,8 @@ $('#sb-bd').onclick=()=>AP.classList.remove('sb-mob');
 $('#mem').onclick=()=>{if(pop.classList.contains('on')){pop.classList.remove('on');return}pop.textContent='';if(!facts.length)pop.textContent='Ainda não guardei nada.';else{facts.forEach(f=>{const d=document.createElement('div');d.textContent=f;pop.append(d)});const b=document.createElement('button');b.textContent='esquecer tudo';b.onclick=async()=>{if(!user||!(await confirmDialog('Apagar toda a memória?')))return;const r=await sb.from('memorias').delete().not('id','is',null);if(r.error){showToast('Erro ao limpar');return}facts=[];drawMem();pop.classList.remove('on');showToast('memória limpa')};pop.append(b)}pop.classList.add('on')};
 document.addEventListener('pointerdown',e=>{if(pop.classList.contains('on')&&!pop.contains(e.target)&&!$('#mem').contains(e.target))pop.classList.remove('on')});
 
-/* TELA CHEIA ACESSAR + VERIFICAÇÃO POR CÓDIGO (TELEFONE / E-MAIL) + GOOGLE */
-let authStep='choose',authCreate=false,authTarget='',authKind='email',resendSec=0,resendInt=0;
+/* TELA CHEIA ACESSAR + VERIFICAÇÃO POR CÓDIGO (WHATSAPP / SMS / E-MAIL) + GOOGLE */
+let authStep='choose',authCreate=false,authTarget='',authKind='email',phoneChannel='whatsapp',resendSec=0,resendInt=0;
 const aerr=t=>{$('#aerr').textContent=t;$('#aerr').classList.toggle('on',!!t);if(t){CARD.classList.remove('shake');void CARD.offsetWidth;CARD.classList.add('shake')}};
 
 function normPhone(raw){
@@ -768,6 +790,21 @@ function normPhone(raw){
   if(d.length>=12&&d.startsWith('55'))return '+'+d;
   return '+'+d;
 }
+
+function syncPhoneChannelUI(){
+  const v=$('#acontact').value.trim();
+  const digits=v.replace(/\D/g,'');
+  const isPhone=v.length>=6&&!v.includes('@')&&digits.length>=6;
+  $('#phone-channel-box').classList.toggle('on',isPhone);
+}
+function setPhoneChannel(ch){
+  phoneChannel=ch==='sms'?'sms':'whatsapp';
+  $('#ch-wa').classList.toggle('on',phoneChannel==='whatsapp');
+  $('#ch-sms').classList.toggle('on',phoneChannel==='sms');
+}
+$('#ch-wa').onclick=()=>setPhoneChannel('whatsapp');
+$('#ch-sms').onclick=()=>setPhoneChannel('sms');
+$('#acontact').addEventListener('input',syncPhoneChannelUI);
 
 function setAuthStep(step,isCreate=authCreate){
   authStep=step;authCreate=isCreate;aerr('');
@@ -781,12 +818,14 @@ function setAuthStep(step,isCreate=authCreate){
   }else if(step==='contact'){
     $('#asub').textContent=isCreate?'Criar conta':'Acessar';
     $('#adesc').textContent=isCreate
-      ?'Preencha seu nome e e-mail ou telefone. Enviaremos um código de verificação.'
-      :'Digite seu telefone ou e-mail para receber o código de verificação.';
+      ?'Preencha seu nome e e-mail ou telefone (WhatsApp/SMS). Enviaremos um código.'
+      :'Digite seu telefone (WhatsApp/SMS) ou e-mail para receber o código.';
+    syncPhoneChannelUI();
     setTimeout(()=>$(isCreate?'#au':'#acontact').focus(),50);
   }else{
+    const viaTxt=authKind==='email'?'seu e-mail':(phoneChannel==='whatsapp'?'seu WhatsApp':'SMS');
     $('#asub').textContent='Verificar código';
-    $('#adesc').textContent=`Digite o código de 6 dígitos enviado para ${authTarget}.`;
+    $('#adesc').textContent=`Digite o código enviado por ${viaTxt} para ${authTarget}.`;
     $('#acode').value='';
     setTimeout(()=>$('#acode').focus(),50);
   }
@@ -824,7 +863,7 @@ async function sendVerificationCode(isResend=false){
   try{
     const payload=kind==='email'
       ?{email:target,options:{shouldCreateUser:authCreate,data:authCreate?{usuario:uname}:undefined}}
-      :{phone:target,options:{shouldCreateUser:authCreate,data:authCreate?{usuario:uname}:undefined}};
+      :{phone:target,options:{channel:phoneChannel,shouldCreateUser:authCreate,data:authCreate?{usuario:uname}:undefined}};
     const r=await sb.auth.signInWithOtp(payload);
     if(r.error){
       if(/signups not allowed/i.test(r.error.message))throw new Error('Conta não encontrada. Toque em "Criar conta" primeiro.');
@@ -832,7 +871,7 @@ async function sendVerificationCode(isResend=false){
     }
     setAuthStep('code',authCreate);
     startResendTimer();
-    showToast(kind==='email'?'Código enviado para o seu e-mail!':'Código enviado por SMS!');
+    showToast(kind==='email'?'Código enviado para o seu e-mail!':(phoneChannel==='whatsapp'?'Código enviado para o seu WhatsApp!':'Código enviado por SMS!'));
   }catch(err){aerr(err.message||'Não foi possível enviar o código.')}
   loading=false;$('#btn-send-code').classList.remove('load');
 }
@@ -840,7 +879,7 @@ async function sendVerificationCode(isResend=false){
 async function verifyCode(){
   if(loading||!sb)return;
   const code=$('#acode').value.replace(/\D/g,'').trim();
-  if(code.length<6)return aerr('Digite o código completo de 6 dígitos.');
+  if(code.length<6||code.length>8)return aerr('Digite o código completo (6 ou 8 dígitos).');
   loading=true;$('#btn-verify-code').classList.add('load');aerr('');
   try{
     const payload=authKind==='email'
@@ -873,7 +912,7 @@ function hideLanding(){inLand=false;LAND.classList.add('out');document.documentE
 function route(){if(!introDone||!booted)return;if(user&&!user.is_anonymous){hideLanding();AP.classList.remove('peek');AP.classList.add('go');syncGeoUI()}else{hideLanding();AP.classList.add('peek');setAuthStep('choose',false);AUTH.classList.add('show')}}
 const closeAuth=()=>{AUTH.classList.remove('show')};
 async function finish(){showConsentIfNeeded();hideLanding();await loadAll();closeAuth();route()}
-async function enterApp(u){if(!u||u.is_anonymous)return;if(user&&user.id===u.id)return;user=u;await finish();const prov=u.app_metadata?.provider||(u.phone?'phone':'email');trackEvent('visita','login_'+prov,location.pathname,true);if(userGeo)saveGeoToServer(userGeo)}
+async function enterApp(u){if(!u||u.is_anonymous)return;if(user&&user.id===u.id)return;user=u;await finish();const prov=u.app_metadata?.provider||(u.phone?phoneChannel:'email');trackEvent('visita','login_'+prov,location.pathname,true);if(userGeo)saveGeoToServer(userGeo)}
 function leave(){closeVoice();user=null;cur=null;hist=[];facts=[];convs=[];clearPhoto();syncGeoUI();AP.classList.remove('go','chatting','sb-mob');$('#msgs').textContent='';drawMem();drawHist();setAuthStep('choose',false);showLanding()}
 const launch=()=>{if(!hasTermsAccepted()){showConsentIfNeeded();return}if(user){introDone=true;route();return}hideLanding();setAuthStep('choose',false);AUTH.classList.add('show')};
 ['land-open','land-start','land-price-free'].forEach(id=>$('#'+id).onclick=launch);
