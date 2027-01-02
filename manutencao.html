@@ -27,21 +27,25 @@ p{color:#928b80;max-width:34ch;line-height:1.6}
 <svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><clipPath id="c"><circle cx="24" cy="24" r="19.2"/></clipPath><circle cx="24" cy="24" r="20" stroke-width="1.55"/><g clip-path="url(#c)" stroke-linecap="round"><path class="w" d="M-24 23q6-8.5 12 0t12 0 12 0 12 0 12 0 12 0 12 0 12 0" stroke-width="1.75"/><path class="w" d="M-24 28.5q6-5.5 12 0t12 0 12 0 12 0 12 0 12 0 12 0 12 0" stroke-width="1.2" opacity=".6"/></g></svg>
 <h1>Sinjorino</h1>
 <div class="tag">Site em manutenção.</div>
-<p id="msg">A beta oficial do Sinjorino lança em 2 de janeiro de 2027, às 20:00 (horário de Brasília).</p>
+<p id="msg"></p>
 <div id="cont" role="timer"><div><b id="d">--</b>dias</div><div><b id="h">--</b>horas</div><div><b id="m">--</b>min</div><div><b id="s">--</b>seg</div></div>
 <script>
-const FIM = new Date('2027-01-02T20:00:00-03:00').getTime();
+let FIM = 0;
+const $ = id => document.getElementById(id);
 function tic(){
-  let t = Math.max(0, Math.floor((FIM - Date.now()) / 1000));
-  if (!t) document.getElementById('msg').textContent = 'A beta oficial está chegando…';
+  const t = Math.max(0, Math.floor((FIM - Date.now()) / 1000));
   const v = { d: t / 86400, h: t / 3600 % 24, m: t / 60 % 60, s: t % 60 };
-  for (const k in v) document.getElementById(k).textContent = String(Math.floor(v[k])).padStart(2, '0');
+  for (const k in v) $(k).textContent = String(Math.floor(v[k])).padStart(2, '0');
 }
-tic(); setInterval(tic, 1000);
+setInterval(tic, 1000);
 // Volta ao site quando a manutenção for desligada (abra com ?ver para só visualizar)
 async function checar(){
-  if (location.search.includes('ver')) return;
-  try { const c = await (await fetch('/api/config')).json(); if (c.manutencao === false) location.replace('/'); } catch {}
+  
+  try { const c = await (await fetch('/api/config')).json(); if (c.manutencao === false) return location.search.includes('ver') || location.replace('/');
+    FIM = c.fim ? Date.parse(c.fim) : 0;
+    $('cont').style.display = FIM ? '' : 'none';
+    $('msg').textContent = FIM ? 'O Sinjorino volta em ' + new Date(FIM).toLocaleString('pt-BR', { dateStyle: 'long', timeStyle: 'short' }) + '.' : 'Estamos fazendo ajustes. Voltamos em breve.';
+    tic(); } catch {}
 }
 checar(); setInterval(checar, 30000);
 </script>

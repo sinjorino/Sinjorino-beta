@@ -108,7 +108,9 @@ canvas#mcv{width:100%;height:340px;border-radius:16px;background:#0a090c;border:
       <button class="tab" data-t="users" type="button">Visitantes &amp; Usuários</button>
       <button class="tab" data-t="ips" type="button">IPs, GPS &amp; Rastreador</button>
       <button class="tab" data-t="mapa" type="button">Mapa dos Usuários</button>
-      <button class="btn sec" id="manut-btn" type="button">Manutenção: …</button>
+      <select class="btn sec" id="manut-modo" aria-label="Modo do site"><option value="off">Site no ar</option><option value="contagem">Contagem regressiva</option><option value="manut">Manutenção</option></select>
+      <input class="btn sec" id="manut-fim" type="datetime-local" aria-label="Fim da contagem">
+      <button class="btn sec" id="manut-btn" type="button">Aplicar</button>
       <button class="btn sec" id="refresh-btn" type="button">Atualizar</button>
       <button class="btn red" id="wipe-all-btn" type="button">Apagar todos os dados</button>
       <button class="btn red" id="logout-btn" type="button">Sair</button>
@@ -560,18 +562,18 @@ $('#login-btn').onclick=async()=>{
 };
 $('#pw').onkeydown=e=>{if(e.key==='Enter')$('#login-btn').click()};
 $('#refresh-btn').onclick=loadDash;
-let manutLigada=false;
-async function manut(ligar){
-  const b=$('#manut-btn');
+async function manut(dados){
   try{
-    const r=await post(ligar===undefined?{action:'manutencao'}:{action:'manutencao',ligar});
-    manutLigada=r.ligado;
-    b.textContent='Manutenção: '+(manutLigada?'LIGADA':'desligada');
-    b.className='btn '+(manutLigada?'red':'sec');
-  }catch(e){b.textContent='Manutenção: erro';alert(e.message)}
+    const r=await post({action:'manutencao',...dados});
+    $('#manut-modo').value=r.modo;
+    if(r.fim){const d=new Date(r.fim);$('#manut-fim').value=new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,16)}
+    if(dados)alert('Salvo.');
+  }catch(e){alert(e.message)}
 }
 $('#manut-btn').onclick=()=>{
-  if(confirm(manutLigada?'Voltar o site ao normal?':'Colocar o site em manutenção?'))manut(!manutLigada);
+  const modo=$('#manut-modo').value,v=$('#manut-fim').value;
+  if(modo==='contagem'&&!v){alert('Escolha a data e a hora do fim.');return}
+  if(confirm('Aplicar essa mudança no site?'))manut({modo,fim:v?new Date(v).toISOString():null});
 };
 $('#logout-btn').onclick=()=>{ADMIN_TOKEN='';location.reload()};
 $('#ip-search').oninput=renderIps;

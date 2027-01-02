@@ -172,8 +172,8 @@ module.exports = async function handler(req, res) {
     if (body.task === 'facts') {
       if (!(await consumir(`${userKey}:facts`, 50)).ok) return res.status(200).json({ facts: [] });
       const txt = String(body.text || '').trim().slice(0, 500);
-      if (txt.length < 18) return res.status(200).json({ facts: [] });
-      const sys = 'Extraia até 2 fatos pessoais úteis em JSON array de strings curtas. Se não houver, [].';
+      if (txt.length < 8 || !/(^|\s)(eu|meu|minha|meus|minhas|sou|moro|trabalho|estudo|gosto|adoro|prefiro|tenho|me chamo)(\s|$|[,.!?])/i.test(txt)) return res.status(200).json({ facts: [] });
+      const sys = 'Você só extrai dados, não converse nem responda à mensagem. Liste até 2 informações pessoais duradouras que a própria pessoa afirmou sobre si, curtas, no formato "Nome: Ana" ou "Gosta de futebol". Não descreva o pedido nem respostas de IA. Ignore senhas, documentos, saúde, religião, política e sexualidade. Responda somente um array JSON de strings; se não houver, [].';
       try {
         const r = await runFailover([
           { id: 'groq:20b', run: () => callGroq(MODELS.groqFast, sys, [{ role: 'user', content: txt }], 110, 4500) },

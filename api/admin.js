@@ -168,15 +168,19 @@ module.exports = async function handler(req, res) {
     if (!verifyAdmin(req)) return res.status(401).json({ error: 'Acesso negado.' });
 
     if (body.action === 'manutencao') {
-      if (typeof body.ligar === 'boolean') {
-        await sbServiceFetch('config_site?on_conflict=chave', {
-          method: 'POST',
-          headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-          body: JSON.stringify({ chave: 'manutencao', valor: body.ligar ? 'on' : 'off' }),
-        });
+      if (body.modo) {
+        let valor = body.modo === 'manut' ? 'manut' : 'off';
+        if (body.modo === 'contagem') {
+          if (!(Date.parse(body.fim) > Date.now())) return res.status(400).json({ error: 'Escolha uma data futura.' });
+          valor = 'contagem|' + new Date(body.fim).toISOString();
+        }
+        await sbServiceFetch('config_site?on_conflict=chave', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ chave: 'manutencao', valor }) });
       }
-      const r = await sbServiceFetch('config_site?chave=eq.manutencao&select=valor');
-      return res.status(200).json({ ligado: r?.[0]?.valor === 'on' });
+      let v = (await sbServiceFetch('config_site?chave=eq.manutencao&select=valor'))?.[0]?.valor || 'off';
+      if (v === 'on') v = 'contagem|2027-01-02T23:00:00.000Z';
+      let [modo, fim] = v.split('|');
+      if (modo === 'contagem' && Date.parse(fim) <= Date.now()) modo = 'off';
+      return res.status(200).json({ modo, fim: fim || null });
     }
 
     if (body.action === 'rastrear_ip') {
