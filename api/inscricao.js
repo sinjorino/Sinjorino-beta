@@ -1,4 +1,5 @@
 // Recebe inscrições do Sinjorino Pro e envia para sinjorino.eg@gmail.com.
+const { consumir, getClientIp } = require('./ai');
 const DESTINO = 'sinjorino.eg@gmail.com';
 
 module.exports = async (req, res) => {
@@ -12,6 +13,8 @@ module.exports = async (req, res) => {
   }
 
   if (req.method !== 'POST') return res.status(405).json({ error: 'Método não permitido' });
+
+  if (!(await consumir(`ip:${getClientIp(req)}:wl`, 3)).ok) return res.status(429).json({ error: 'Muitas tentativas. Tente amanhã.' });
 
   const body = req.body || {};
   const nome = String(body.nome || '').trim().slice(0, 100);
@@ -55,5 +58,5 @@ module.exports = async (req, res) => {
     } catch (e) {}
   }
 
-  return res.status(200).json({ ok: true, relay: 'formsubmit' });
+  return res.status(502).json({ error: 'Não foi possível enviar sua inscrição agora.' });
 };

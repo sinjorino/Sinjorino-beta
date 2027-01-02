@@ -281,9 +281,17 @@ async function getAuthUser(req) {
     });
     if (!r.ok) return null;
     const user = await r.json();
-    if (!user?.id || user?.is_anonymous) return null;
+    if (!user?.id || user?.is_anonymous || !(user.app_metadata?.providers || []).includes('google')) return null;
     return { user, token };
   } catch { return null; }
+}
+
+// Contador atômico no banco: soma qtd só se não passar de max. qtd=0 apenas consulta.
+async function consumir(chave, max, qtd = 1) {
+  try {
+    const n = await sbServiceFetch('rpc/consumir', { method: 'POST', body: JSON.stringify({ p_chave: String(chave).slice(0, 80), p_dia: todayKey(), p_qtd: qtd, p_max: max }) });
+    return { ok: Number(n) >= 0 && (qtd > 0 || Number(n) < max), used: Number(n) };
+  } catch (e) { console.error('[consumir]', e.message); return { ok: false, used: 0 }; }
 }
 
 async function isAuth(req) {
@@ -330,7 +338,8 @@ function normMsgs(msgs = []) {
     const content = String(m?.content || '').trim();
     if (!content) continue;
     if (out.length && out[out.length - 1].role === role) out[out.length - 1].content += '\n' + content;
-    else out.push({ role, content: content.slice(0, 3800) });
+    else out.push({ role, content });
+    out[out.length - 1].content = out[out.length - 1].content.slice(0, 3800);
   }
   while (out.length && out[0].role !== 'user') out.shift();
   while (out.length && out[out.length - 1].role !== 'user') out.pop();
@@ -506,6 +515,7 @@ function safeParseJSON(raw) {
 }
 
 module.exports = {
+  consumir,
   MODELS, ADM_COOKIE, SUPABASE_URL, SUPABASE_SERVICE_KEY, USAGE_MEM, todayKey,
   setSecurityCors, getClientIp, safeCompare, redactSecrets,
   checkLoginLimit, noteLoginFail, signAdminToken, verifyAdmin,

@@ -1,4 +1,4 @@
-const { MODELS, parseBody, isAuth, runFailover, httpErr, noKeyErr } = require('./ai');
+const { MODELS, parseBody, getAuthUser, consumir, runFailover, httpErr, noKeyErr } = require('./ai');
 
 function parseDataUrl(url) {
   const m = String(url || '').match(/^data:(image\/(?:png|jpeg|jpg|webp|gif));base64,([A-Za-z0-9+/=\s]+)$/i);
@@ -42,7 +42,9 @@ async function callORVis(dataUrl, prompt) {
 module.exports = async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Método não permitido.' });
-  if (!(await isAuth(req))) return res.status(401).json({ error: 'Entre com sua conta para enviar imagens.' });
+  const auth = await getAuthUser(req);
+  if (!auth) return res.status(401).json({ error: 'Entre com sua conta Google.' });
+  if (!(await consumir(`u:${auth.user.id}:img`, 5)).ok) return res.status(429).json({ error: 'Limite de 5 imagens por dia atingido. Volte amanhã.' });
 
   const body = parseBody(req), img = parseDataUrl(body.image);
   if (!img) return res.status(400).json({ error: 'Imagem inválida. Use PNG, JPG ou WEBP.' });

@@ -287,6 +287,7 @@ body:not(.land-on) .app{display:flex}.app.go{opacity:1;pointer-events:auto}.app.
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>#btn-contact-open,#btn-create-open{display:none!important}</style>
 </head>
 <body class="land-on">
 <script>
@@ -301,9 +302,9 @@ try{if(Object.keys(localStorage).some(k=>k.startsWith('sb-')&&k.endsWith('-auth-
     <h2 id="cg-title">Antes de começar</h2>
     <p>Para usar o <strong>Sinjorino</strong>, leia e aceite os <a href="/legal.html#termos" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="/legal.html#privacidade" target="_blank" rel="noopener">Política de Privacidade</a>.</p>
     <div class="cg-list">
-      <span>• <strong>Essenciais:</strong> login (telefone, e-mail ou Google), tema salvo e sessão.</span>
+      <span>• <strong>Essenciais:</strong> login com Google, tema salvo e sessão.</span>
       <span>• <strong>Análise (opcional):</strong> ajuda a melhorar o app entendendo quais recursos são mais usados (<a href="/legal.html#cookies" target="_blank" rel="noopener">detalhes</a>).</span>
-      <span>• <strong>Limite grátis:</strong> 100 perguntas/dia · Beta e Modo Pro em breve.</span>
+      <span>• <strong>Limite grátis:</strong> 50 perguntas/dia. Suas conversas podem ser lidas para treinar modelos próprios.</span>
     </div>
     <div class="cg-acts">
       <button class="cg-yes" id="cg-all" type="button">Aceitar tudo e continuar</button>
@@ -332,7 +333,7 @@ try{if(Object.keys(localStorage).some(k=>k.startsWith('sb-')&&k.endsWith('-auth-
   <svg class="wave-div" viewBox="0 0 1440 44" preserveAspectRatio="none"><path d="M0 22Q180 4,360 22T720 22 1080 22 1440 22"/><path d="M0 26Q180 40,360 26T720 26 1080 26 1440 26" opacity=".4"/></svg>
 
   <section class="lsec" id="land-cap">
-    <div class="lsec-head"><span class="lsec-kicker">Experiência</span><h2 class="lsec-title">Feito para o seu ritmo.</h2><p class="lsec-sub">100 perguntas/dia no modo grátis · Beta e Modo Pro chegam em breve sem limites.</p><svg class="lsec-wave" viewBox="0 0 64 14"><path d="M2 7Q10 1,18 7T34 7 50 7 62 7"/></svg></div>
+    <div class="lsec-head"><span class="lsec-kicker">Experiência</span><h2 class="lsec-title">Feito para o seu ritmo.</h2><p class="lsec-sub">50 perguntas/dia no modo grátis · Beta e Modo Pro chegam em breve sem limites.</p><svg class="lsec-wave" viewBox="0 0 64 14"><path d="M2 7Q10 1,18 7T34 7 50 7 62 7"/></svg></div>
     <div class="showcase">
       <article class="sc-card"><div class="sc-copy"><div class="sc-tag"><i></i>Failover · Busca Web</div><h3>Pergunte.</h3><p>Respostas resumidas com tópicos e atualizadas. Se uma IA falhar, outra assume sabendo toda a conversa.</p></div><div class="mock-frame"><div class="mock-top"><span>Sinjorino<i></i></span></div><div class="mock-u">Quem foi Santos Dumont?</div><div class="mock-a">Inventor e aviador brasileiro pioneiro da aviação mundial.</div><div class="mock-pills"><span class="mock-pill ac">↗ Fontes reais</span><span class="mock-pill">Memória ativa</span></div></div></article>
       <article class="sc-card"><div class="sc-copy"><div class="sc-tag"><i></i>Botão + · Fotos &amp; Imagens</div><h3>Veja e crie.</h3><p>Toque em <code>+</code> para <b>tirar foto</b> e pedir ajuda — ou criar imagens em português traduzidas automaticamente para FLUX.</p></div><div class="mock-frame"><div class="mock-u">/imagem cidade sob luar dourado</div><div class="mock-pills"><span class="mock-pill ac">Tirar foto</span><span class="mock-pill">Criar imagem</span><span class="mock-pill">FLUX HD</span></div></div></article>
@@ -349,10 +350,16 @@ try{if(Object.keys(localStorage).some(k=>k.startsWith('sb-')&&k.endsWith('-auth-
     <div class="theme-stage"><svg class="logo ts-logo" viewBox="0 0 48 48" fill="none"><defs><clipPath id="cp_ts"><circle cx="24" cy="24" r="19.2"/></clipPath></defs><circle cx="24" cy="24" r="20" stroke-width="1.55"/><g class="lg" clip-path="url(#cp_ts)" stroke-linecap="round"><path class="lw lw1" d="M-24 23q6-8.5 12 0t12 0 12 0 12 0 12 0 12 0 12 0 12 0" stroke-width="1.75"/><path class="lw lw2" d="M-24 28.5q6-5.5 12 0t12 0 12 0 12 0 12 0 12 0 12 0 12 0" stroke-width="1.2" opacity=".62"/></g></svg><div class="brand-name">Sinjorino</div><div class="theme-dots" id="land-dots" role="radiogroup"></div><span class="theme-lbl" id="land-theme-lbl">Amarelo</span></div>
   </section>
 
+  <section class="lsec" id="land-limites" style="text-align:center">
+    <h2>O Sinjorino está em beta</h2>
+    <p>Pode falhar ou mudar. Limites grátis por dia:</p>
+    <p>50 perguntas, com até 50 palavras cada<br>5 imagens (criadas ou enviadas)<br>10 minutos de Bussy, a voz</p>
+  </section>
+
   <section class="lsec" id="land-precos">
-    <div class="lsec-head"><span class="lsec-kicker">Planos</span><h2 class="lsec-title">Comece de graça.</h2><p class="lsec-sub">100 perguntas/dia no grátis · Em breve Beta e Modo Pro com mais tokens e sem limites.</p></div>
+    <div class="lsec-head"><span class="lsec-kicker">Planos</span><h2 class="lsec-title">Comece de graça.</h2><p class="lsec-sub">50 perguntas/dia no grátis · Em breve Beta e Modo Pro com mais tokens e sem limites.</p></div>
     <div class="lprices">
-      <div class="lprice"><div><div class="lptag">Aberto</div><div class="lpval"><b>Grátis</b><span>100 perguntas/dia</span></div></div><ul class="lplist"><li>Failover de IAs com memória compartilhada</li><li>Leitura de fotos e busca atualizada</li><li>Modo de voz <b>Bussy</b> e Mapa dos Usuários</li><li>Verificação segura por código, WhatsApp ou Google</li></ul><button class="lpbtn dark" id="land-price-free" type="button">Acessar</button></div>
+      <div class="lprice"><div><div class="lptag">Aberto</div><div class="lpval"><b>Grátis</b><span>50 perguntas/dia</span></div></div><ul class="lplist"><li>Failover de IAs com memória compartilhada</li><li>Leitura de fotos e busca atualizada</li><li>Modo de voz <b>Bussy</b> e Mapa dos Usuários</li><li>Verificação segura por código, WhatsApp ou Google</li></ul><button class="lpbtn dark" id="land-price-free" type="button">Acessar</button></div>
       <div class="lprice feat"><span class="lbadge">Em breve</span><div><div class="lptag">Beta &amp; Modo Pro</div><div class="lpval"><b>Em breve</b><span>inscrições abertas</span></div></div><ul class="lplist"><li><b>Sem limites diários</b> e muito mais tokens</li><li><b>Bussy completo</b> com voz neural prioritária</li><li>Geração de imagens em alta definição</li><li>Acesso antecipado à Beta</li></ul><button class="lpbtn light" id="land-waitlist" type="button">Se inscrever no Modo Pro</button></div>
     </div>
   </section>
@@ -396,15 +403,15 @@ try{if(Object.keys(localStorage).some(k=>k.startsWith('sb-')&&k.endsWith('-auth-
     <div class="cfg-pane" id="pane-conta"><h3>Sobre a conta</h3><p class="cdesc">Gerencie sua conta, privacidade e sessão.</p><div class="cfg-box" id="cfg-acct-box"></div></div>
     <div class="cfg-pane" id="pane-pers"><h3>Personalização</h3><p class="cdesc">Tom da IA, voz, tema e localização opcional.</p><div class="cfg-lbl">Tom da IA</div><div class="tchips" id="ctone"></div><input class="cnote" id="cnote" maxlength="260" placeholder="Instrução extra opcional"><div class="cfg-lbl">Personalização por localização</div><div class="cfg-box"><div class="cfg-row"><div><b>Localização nas respostas</b><small id="geo-cfg-status">Usada para personalizar respostas (clima, fuso e dicas locais) e ajudar você melhor.</small></div><button class="cfg-btn" id="geo-cfg-btn" type="button">Permitir</button></div></div><div class="cfg-lbl">Voz</div><div class="vchips" id="cvoz"></div><div class="cfg-lbl">Tema de cores</div><div class="sw" id="csw"></div><div class="swn" id="swn"></div></div>
     <div class="cfg-pane on" id="pane-quem"><h3>Quem somos</h3><p class="cdesc">Sobre a criação do Sinjorino.</p><div class="cfg-box"><div class="cfg-row"><div><b>Sinjorino</b><small>Assistente de IA leve, limpo e amigável para o dia a dia.</small></div></div><div class="cfg-row"><div><b>Autoria</b><small>Idealizado e desenvolvido por Egüart.</small></div></div><div class="cfg-row"><div><b>Documentos legais</b><small><a href="/legal.html#privacidade" style="color:rgb(var(--ac))">Privacidade</a> · <a href="/legal.html#termos" style="color:rgb(var(--ac))">Termos</a> · <a href="/legal.html#cookies" style="color:rgb(var(--ac))">Cookies</a></small></div></div></div></div>
-    <div class="cfg-pane" id="pane-versao"><h3>Versão</h3><p class="cdesc">Detalhes desta edição do Sinjorino.</p><div class="cfg-box"><div class="cfg-row"><div><b>Sinjorino Web 3.0</b><small>Versão 3.0 · reconstrução do site, Bussy, Visão e Mapa dos Usuários</small></div><span style="font:600 10.5px var(--mono);color:rgb(var(--ac))">V3.0</span></div><div class="cfg-row"><div><b>Limite gratuito</b><small>100 perguntas/dia · Em breve Beta e Modo Pro com mais tokens e sem limites.</small></div></div><div class="cfg-row"><div><b>Segurança</b><small>Login com código de verificação (WhatsApp/SMS/E-mail) ou Google.</small></div></div></div></div>
+    <div class="cfg-pane" id="pane-versao"><h3>Versão</h3><p class="cdesc">Detalhes desta edição do Sinjorino.</p><div class="cfg-box"><div class="cfg-row"><div><b>Sinjorino Web 3.0</b><small>Versão 3.0 · reconstrução do site, Bussy, Visão e Mapa dos Usuários</small></div><span style="font:600 10.5px var(--mono);color:rgb(var(--ac))">V3.0</span></div><div class="cfg-row"><div><b>Limite gratuito</b><small>50 perguntas/dia · Em breve Beta e Modo Pro com mais tokens e sem limites.</small></div></div><div class="cfg-row"><div><b>Segurança</b><small>Login com código de verificação (WhatsApp/SMS/E-mail) ou Google.</small></div></div></div></div>
     <div class="cfg-pane" id="pane-beta"><h3>Beta Experimental</h3><p class="cdesc">Recursos do Modo Pro em testes.</p><div class="cfg-box"><div class="cfg-row"><div><b>Geração de Imagens (/imagem)</b><small>Botão <code>+</code> → Criar imagem.</small></div><button class="sw-tog" id="tog-img" type="button" aria-label="Ativar imagens"></button></div><div class="cfg-row"><div><b>Leitura de Fotos (Tirar foto)</b><small>Botão <code>+</code> → Tirar foto para análise com <code>/api/visao</code>.</small></div><button class="sw-tog" id="tog-visao" type="button" aria-label="Ativar leitura de fotos"></button></div></div></div>
   </div>
 </div></div>
 
 <!-- TELA CHEIA ACESSAR (COLMEIA + ABELHAS + LOGO NO FUNDO) -->
 <div id="auth" role="dialog" aria-modal="true" aria-labelledby="asub">
-  <div class="auth-hive" aria-hidden="true"></div>
-  <svg class="auth-bg-logo" viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="24" cy="24" r="20" stroke-width="1.2"/><path d="M8 24q8-10 16 0t16 0" stroke-width="1.4" stroke-linecap="round"/><path d="M8 30q8-7 16 0t16 0" stroke-width="1" opacity=".6" stroke-linecap="round"/></svg>
+  
+  
   <canvas id="auth-bees" aria-hidden="true"></canvas>
   <button class="aclose" id="aclose" type="button" aria-label="Voltar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
 
@@ -540,23 +547,23 @@ let sb=null,user=null,convs=[],cur=null,loading=false,introDone=false,booted=fal
 /* IDENTIFICADOR + CONSENTIMENTO */
 let visitorId=safeGet('sj_visitor_id','');
 if(!visitorId){visitorId='v_'+R().toString(36).slice(2)+Date.now().toString(36);safeSet('sj_visitor_id',visitorId)}
-const hasTermsAccepted=()=>safeGet('sj_consent_v1')==='1';
+const hasTermsAccepted=()=>safeGet('sj_consent_v2')==='1';
 const hasAnalyticsConsent=()=>safeGet('sj_cookie_consent')==='all';
 
 function showConsentIfNeeded(){
-  if(user?.user_metadata?.consent_v1){
-    safeSet('sj_consent_v1','1');
+  if(user?.user_metadata?.consent_v2){
+    safeSet('sj_consent_v2','1');
     if(!safeGet('sj_cookie_consent'))safeSet('sj_cookie_consent',user.user_metadata.cookies||'essential');
   }
   CG.classList.toggle('on',!hasTermsAccepted());
 }
 async function saveConsent(level){
   const at=new Date().toISOString();
-  safeSet('sj_consent_v1','1');
+  safeSet('sj_consent_v2','1');
   safeSet('sj_cookie_consent',level);
   CG.classList.remove('on');
   showToast(level==='all'?'Termos e cookies salvos!':'Termos aceitos (só essenciais).');
-  if(sb&&user){try{await sb.auth.updateUser({data:{consent_v1:true,cookies:level,consent_at:at}})}catch(e){}}
+  if(sb&&user){try{await sb.auth.updateUser({data:{consent_v2:true,cookies:level,consent_at:at}})}catch(e){}}
   trackEvent('visita','consentimento',level,true);
 }
 $('#cg-all').onclick=()=>saveConsent('all');
@@ -746,6 +753,7 @@ async function sendPhoto(txt,photoUrl){
 
 async function send(txt){
   if(busy||sending||!txt)return;
+  if(txt.trim().split(/\s+/).length>50||txt.length>600){$('#in').value=txt;showToast('Máximo de 50 palavras (600 caracteres) por pergunta.');if(voiceOn)vset('idle');return}
   if(!hasTermsAccepted()){showConsentIfNeeded();return}
   if(!user){setAuthStep('choose',false);AUTH.classList.add('show');return}
   sending=true;
@@ -935,7 +943,8 @@ function stopRec(){if(rec){const r=rec;rec=null;r.onend=null;try{r.abort()}catch
 const cleanT=t=>String(t||'').replace(/```[\s\S]*?```/g,' código exibido na tela ').replace(/\p{Extended_Pictographic}/gu,'').replace(/https?:\/\/\S+/g,'link').replace(/[*_#`>~|]/g,'').replace(/\s+/g,' ').trim().slice(0,320);
 async function speak(text){const t=cleanT(text);if(!t){if(voiceOn)listen();return}hush();stopRec();const id=sayId;vset('think','preparando voz…');try{const {data}=await sb.auth.getSession();const tk=data?.session?.access_token;if(!tk)throw 0;const r=await fetch('/api/voz',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tk},body:JSON.stringify({text:t,voz:vozN}),signal:AbortSignal.timeout(7000)});if(!r.ok)throw 0;const buf=await vctx.decodeAudioData(await r.arrayBuffer());if(id!==sayId)return;vsrc=vctx.createBufferSource();vsrc.buffer=buf;van=vctx.createAnalyser();van.fftSize=512;vsrc.connect(van);van.connect(vctx.destination);vsrc.onended=()=>{vsrc=null;van=null;if(id===sayId&&voiceOn)setTimeout(listen,250);else vset('idle')};vset('speak');$('#veng').textContent='voz da nuvem';vsrc.start()}catch(e){if(!TTS||id!==sayId)return;vset('speak');$('#veng').textContent='voz local';const u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';u.rate=1.08;u.onend=u.onerror=()=>{if(id===sayId&&voiceOn)setTimeout(listen,250);else vset('idle')};TTS.speak(u)}}
 function listen(){if(!voiceOn||!SR||busy)return;hush();stopRec();const r=new SR();rec=r;r.lang='pt-BR';r.interimResults=true;let fin='';r.onstart=()=>{vset('listen');$('#bz-who').textContent='● Você';$('#vtx').textContent=''};r.onresult=e=>{let it='';for(let i=e.resultIndex;i<e.results.length;i++)e.results[i].isFinal?fin+=e.results[i][0].transcript:it+=e.results[i][0].transcript;$('#vtx').textContent=(fin+it).trim()};r.onend=()=>{const t=fin.trim();rec=null;if(voiceOn&&t){vset('think');send(t)}else if(voiceOn)vset('idle')};try{r.start()}catch(e){vset('idle','Permita o microfone.')}}
-function openVoice(){if(!SR){showToast('Navegador sem suporte a voz');return}voiceOn=true;bzSec=0;bzTrail=[];$('#bz-timer').textContent='00:00';clearInterval(bzTimer);bzTimer=setInterval(()=>{bzSec++;$('#bz-timer').textContent=String(Math.floor(bzSec/60)).padStart(2,'0')+':'+String(bzSec%60).padStart(2,'0')},1000);VZ.classList.add('on');ensureCtx();setBgMap(2);drawChips();if(!vRun){vRun=true;requestAnimationFrame(vLoop)}if(!vozOk){$('#vsel').classList.add('open');vset('idle','escolha uma voz');return}$('#vsel').classList.remove('open');listen()}
+async function bzCobrar(){try{await api({task:'bz'})}catch(e){if(!voiceOn)return;closeVoice();alert('O teste do Bussy acabou. Você usou os 10 minutos de hoje; volte amanhã.')}}
+function openVoice(){if(!SR){showToast('Navegador sem suporte a voz');return}setTimeout(bzCobrar,0);voiceOn=true;bzSec=0;bzTrail=[];$('#bz-timer').textContent='00:00';clearInterval(bzTimer);bzTimer=setInterval(()=>{bzSec++;if(bzSec%15===0)bzCobrar();$('#bz-timer').textContent=String(Math.floor(bzSec/60)).padStart(2,'0')+':'+String(bzSec%60).padStart(2,'0')},1000);VZ.classList.add('on');ensureCtx();setBgMap(2);drawChips();if(!vRun){vRun=true;requestAnimationFrame(vLoop)}if(!vozOk){$('#vsel').classList.add('open');vset('idle','escolha uma voz');return}$('#vsel').classList.remove('open');listen()}
 function closeVoice(){voiceOn=false;clearInterval(bzTimer);hush();stopRec();VZ.classList.remove('on');vset('idle')}
 $('#vbtn').onclick=openVoice;$('#vx').onclick=closeVoice;$('#bz-vbtn').onclick=()=>{drawChips();$('#vsel').classList.toggle('open')};$('#vorb').onclick=()=>{if(vstate==='speak'){hush();listen()}else if(vstate==='idle'&&vozOk)listen()};
 function vLoop(t){if(!voiceOn){vRun=false;return}requestAnimationFrame(vLoop);const dt=Math.min(50,t-(vlast||t));vlast=t;const s=vstate,sp=s==='speak',th=s==='think';let tg=0;if(sp&&van){const a=new Uint8Array(van.fftSize);van.getByteTimeDomainData(a);let q=0;for(let i=0;i<a.length;i++){const v=(a[i]-128)/128;q+=v*v}tg=Math.min(1,Math.sqrt(q/a.length)*4.2)}else if(sp)tg=Math.min(1,Math.max(.18,Math.sin(t/90)*Math.sin(t/210+1)*.65+.35));else if(s==='listen')tg=.22+Math.sin(t/260)*.08;vlevel+=(tg-vlevel)*.3;['vw1','vw2','vw3'].forEach((id,i)=>{vph[i]+=(sp?1+vlevel*3:th?1.8:.8)*[.006,-.004,.003][i]*dt;$('#'+id).setAttribute('transform','translate('+(-(((vph[i]%24)+24)%24)).toFixed(2)+' 0)')});$('#vg').setAttribute('transform','translate(0 24) scale(1 '+(sp?.55+vlevel*1.4:th?.85:.55).toFixed(2)+') translate(0 -24)');$('#vhalo').setAttribute('opacity',(.32+vlevel*.55).toFixed(2));const bs=$('#bz-spark'),st=$('#bz-stage');if(bs&&st&&!matchMedia('(prefers-reduced-motion:reduce)').matches){const bw=st.clientWidth||320,bh=st.clientHeight||186,dpr=Math.min(2,devicePixelRatio||1);if(bs.width!==Math.round(bw*dpr)||bs.height!==Math.round(bh*dpr)){bs.width=Math.round(bw*dpr);bs.height=Math.round(bh*dpr)}const bc=bs.getContext('2d');bc.setTransform(dpr,0,0,dpr,0,0);bc.clearRect(0,0,bw,bh);const spd=sp?.0024:th?.0032:s==='listen'?.0015:.0009,ang=t*spd,rx=Math.min(114,bw*.34),ry=Math.min(62,bh*.35),x=bw/2+Math.cos(ang)*rx,y=bh/2-8+Math.sin(ang*2)*ry*.5+Math.sin(ang)*ry*.45,x2=bw/2+Math.cos(ang+.06)*rx,y2=bw/2-8+Math.sin((ang+.06)*2)*ry*.5+Math.sin(ang+.06)*ry*.45;bzTrail.push({x,y});if(bzTrail.length>22)bzTrail.shift();drawTrail(bc,bzTrail,2.6);drawSpark(bc,x,y,Math.atan2(y2-y,x2-x),t,sp?1.08:.95,sp?.95+vlevel*.2:.9)}const scv=$('#bz-cv-spec');if(scv){const sw=scv.clientWidth||220,sh=scv.clientHeight||100;if(scv.width!==sw||scv.height!==sh){scv.width=sw;scv.height=sh}const c=scv.getContext('2d');c.clearRect(0,0,sw,sh);const n=18,pad=12,bw=(sw-pad*2)/n;for(let i=0;i<n;i++){const wv=(Math.sin(t*.005+i*.55)*.5+.5)*(Math.cos(t*.0028-i*.28)*.4+.6),h=Math.max(4,wv*(sh-36)*(sp?.45+vlevel*.85:th?.55:.28));c.fillStyle=`rgba(${AC},${(.26+wv*.62).toFixed(2)})`;c.fillRect(pad+i*bw+1.5,sh-10-h,Math.max(2,bw-3),h)}}const lcv=$('#bz-cv-lay');if(lcv){const lw=lcv.clientWidth||220,lh=lcv.clientHeight||100;if(lcv.width!==lw||lcv.height!==lh){lcv.width=lw;lcv.height=lh}const c=lcv.getContext('2d');c.clearRect(0,0,lw,lh);const ox=lw/2,oy=lh/2+8,sp2=sp?2.2:th?1.8:.9;[-1,0,1].forEach((pz,pi)=>{const y=oy+pz*20;for(let ix=-3;ix<=3;ix++){const dx=ox+ix*20+(pz*5),wv=Math.sin(t*.004*sp2-ix*.6-pi*1.2)*.5+.5;c.fillStyle=`rgba(${AC},${(.16+wv*(sp?.8:.45)).toFixed(2)})`;c.fillRect(dx-2,y-2,4,4)}})}}

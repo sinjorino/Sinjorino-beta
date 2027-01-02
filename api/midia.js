@@ -1,4 +1,4 @@
-const { MODELS, parseBody, isAuth, runFailover, callGroq, callGemini, httpErr, noKeyErr } = require('./ai');
+const { MODELS, parseBody, getAuthUser, consumir, runFailover, callGroq, callGemini, httpErr, noKeyErr } = require('./ai');
 
 const STYLES = {
   auto: 'natural high-detail visual style fitting the subject',
@@ -36,7 +36,9 @@ async function genHF(prompt, seed) {
 module.exports = async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Método não permitido.' });
-  if (!(await isAuth(req))) return res.status(401).json({ error: 'Entre com sua conta para gerar imagens.' });
+  const auth = await getAuthUser(req);
+  if (!auth) return res.status(401).json({ error: 'Entre com sua conta Google.' });
+  if (!(await consumir(`u:${auth.user.id}:img`, 5)).ok) return res.status(429).json({ error: 'Limite de 5 imagens por dia atingido. Volte amanhã.' });
 
   const body = parseBody(req);
   if (body.tipo === 'som') return res.status(410).json({ error: 'Criação de som desativada nesta versão.' });

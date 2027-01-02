@@ -1,10 +1,13 @@
-const { parseBody, isAuth, runFailover, ttsAzure, ttsGemini } = require('./ai');
+const { parseBody, getAuthUser, consumir, runFailover, ttsAzure, ttsGemini } = require('./ai');
 const cache = new Map();
 
 module.exports = async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Método não permitido.' });
-  if (!(await isAuth(req))) return res.status(401).json({ error: 'Não autorizado.' });
+  const auth = await getAuthUser(req);
+  if (!auth) return res.status(401).json({ error: 'Não autorizado.' });
+  const k = `u:${auth.user.id}`;
+  if (!(await consumir(`${k}:bz`, 600, 0)).ok || !(await consumir(`${k}:tts`, 150)).ok) return res.status(429).json({ error: 'O teste do Bussy acabou por hoje.' });
 
   const body = parseBody(req);
   const text = String(body.text || '').replace(/\s+/g, ' ').trim().slice(0, 320);

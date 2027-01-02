@@ -2,11 +2,11 @@ const {
   MODELS, USAGE_MEM, todayKey, setSecurityCors, getClientIp,
   parseBody, sbServiceFetch, getAuthUser, loadSharedMemory,
   runFailover, getBreakerStatus, callGroq, callGemini,
-  searchWeb, searchWiki, safeParseJSON,
+  searchWeb, searchWiki, safeParseJSON, consumir,
 } = require('./ai');
 
 const SENTINEL = '[[PRECISA_RECENTE]]';
-const DAILY_LIMIT = 100;
+const DAILY_LIMIT = 50;
 const TONE_MAP = {
   equilibrado: 'claro, natural e prestativo',
   direto: 'direto, objetivo e técnico',
@@ -48,28 +48,8 @@ function localTopics(text) {
 }
 
 async function checkAndIncQuota(day, userKey) {
-  try {
-    const rows = await sbServiceFetch(`uso_diario?dia=eq.${day}&chave=eq.${encodeURIComponent(userKey)}&select=perguntas`);
-    const current = Array.isArray(rows) && rows[0] ? Number(rows[0].perguntas || 0) : 0;
-    if (current >= DAILY_LIMIT) return { ok: false, used: current, limit: DAILY_LIMIT };
-    const next = current + 1;
-    if (Array.isArray(rows) && rows[0]) {
-      await sbServiceFetch(`uso_diario?dia=eq.${day}&chave=eq.${encodeURIComponent(userKey)}`, {
-        method: 'PATCH',
-        headers: { Prefer: 'return=minimal' },
-        body: JSON.stringify({ perguntas: next }),
-      }).catch(() => null);
-    } else {
-      await sbServiceFetch('uso_diario', {
-        method: 'POST',
-        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-        body: JSON.stringify({ dia: day, chave: userKey, perguntas: next }),
-      }).catch(() => null);
-    }
-    return { ok: true, used: next, limit: DAILY_LIMIT };
-  } catch {
-    return { ok: true, used: 1, limit: DAILY_LIMIT };
-  }
+  const r = await consumir(userKey, DAILY_LIMIT);
+  return { ok: r.ok, used: r.ok ? r.used : DAILY_LIMIT, limit: DAILY_LIMIT };
 }
 
 async function trackApiUsage(day, providerId, isError = false) {
@@ -184,7 +164,13 @@ module.exports = async function handler(req, res) {
     const providerLogin = auth.user.app_metadata?.provider || 'google';
     const day = todayKey();
 
+    if (body.task === 'bz') {
+      const r = await consumir(`${userKey}:bz`, 600, 15);
+      return res.status(r.ok ? 200 : 429).json({ ok: r.ok });
+    }
+
     if (body.task === 'facts') {
+      if (!(await consumir(`${userKey}:facts`, 50)).ok) return res.status(200).json({ facts: [] });
       const txt = String(body.text || '').trim().slice(0, 500);
       if (txt.length < 18) return res.status(200).json({ facts: [] });
       const sys = 'Extraia até 2 fatos pessoais úteis em JSON array de strings curtas. Se não houver, [].';
@@ -198,10 +184,13 @@ module.exports = async function handler(req, res) {
       } catch { return res.status(200).json({ facts: [] }); }
     }
 
-    const clientMsgs = Array.isArray(body.messages) ? body.messages : [];
-    const clientFacts = Array.isArray(body.facts) ? body.facts : [];
+    const clientMsgs = (Array.isArray(body.messages) ? body.messages.slice(-12) : []).map(m => ({ role: m?.role, content: String(m?.content || '').slice(0, 3000) }));
+    const clientFacts = Array.isArray(body.facts) ? body.facts.slice(-15).map(f => String(f).slice(0, 200)) : [];
     const lastUser = [...clientMsgs].reverse().find(m => m.role === 'user')?.content || '';
     if (!lastUser.trim()) return res.status(400).json({ error: 'Envie uma mensagem.' });
+
+    if (lastUser.trim().split(/\s+/).length > 50 || lastUser.length > 600) return res.status(400).json({ error: 'Use no máximo 50 palavras (600 caracteres) por pergunta.' });
+    if (body.voice && !(await consumir(`${userKey}:bz`, 600, 0)).ok) return res.status(429).json({ error: 'O teste do Bussy acabou por hoje.' });
 
     // Verifica limite diário e registra pergunta + IP do usuário
     const quota = await checkAndIncQuota(day, userKey);

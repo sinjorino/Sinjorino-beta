@@ -1,4 +1,4 @@
-const { MODELS, parseBody, getAuthUser, updateConvTitle, runFailover, callGroq, callGemini, safeParseJSON } = require('./ai');
+const { MODELS, parseBody, getAuthUser, consumir, updateConvTitle, runFailover, callGroq, callGemini, safeParseJSON } = require('./ai');
 
 function localTitle(t) {
   const w = String(t || '').replace(/https?:\/\/\S+/g, '').replace(/[^\p{L}\p{N}\s-]/gu, ' ').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean).slice(0, 5).join(' ');
@@ -32,6 +32,8 @@ module.exports = async function handler(req, res) {
 
   const auth = await getAuthUser(req);
   if (!auth && process.env.ALLOW_PUBLIC_CHAT !== 'true') return res.status(401).json({ error: 'Não autorizado.' });
+
+  if (auth && !(await consumir(`u:${auth.user.id}:res`, 200)).ok) return res.status(429).json({ error: 'Limite diário atingido.' });
 
   const { mode = 'topicos', text = '', messages = [], previousSummary = '', conversa_id = null } = parseBody(req);
 
